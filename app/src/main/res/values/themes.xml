@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.LrcEms" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#FFFFFFFF</item>
+        <item name="android:windowBackground">@color/ems_navy</item>
+    </style>
+</resources>
