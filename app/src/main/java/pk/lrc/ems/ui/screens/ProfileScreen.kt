@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Cloud
@@ -58,10 +59,13 @@ import pk.lrc.ems.ui.theme.Ems
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfileScreen(user: User, onLogout: () -> Unit) {
+fun ProfileScreen() {
+    val app = pk.lrc.ems.ui.app()
+    val user = app.user ?: return
+    val onLogout = { app.logout() }
     var confirm by remember { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
             Box(Modifier.fillMaxWidth()) {
                 Box(
@@ -73,6 +77,10 @@ fun ProfileScreen(user: User, onLogout: () -> Unit) {
                 ) {
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp).size(200.dp).border(34.dp, Color(0x10FFFFFF), CircleShape))
                 }
+                androidx.compose.material3.IconButton(
+                    onClick = { app.nav.back() },
+                    modifier = Modifier.statusBarsPadding().padding(8.dp),
+                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
                 Column(
                     Modifier.statusBarsPadding().padding(top = 70.dp).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,

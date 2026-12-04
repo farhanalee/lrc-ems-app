@@ -52,6 +52,7 @@ import pk.lrc.ems.ui.theme.Ems
 
 /** Cache so switching tabs does not reload banners every time. */
 private val bannerCache = mutableMapOf<String, List<Banner>>()
+private var cachedInterval = 4
 
 /**
  * Banner slider. Images come from admin/app-banners.php on the portal,
@@ -64,12 +65,15 @@ fun BannerSlider(
     refreshKey: Int = 0,
 ) {
     var banners by remember(placement) { mutableStateOf(bannerCache[placement] ?: emptyList()) }
+    var interval by remember { mutableStateOf(cachedInterval) }
 
     LaunchedEffect(placement, refreshKey) {
         try {
-            val fresh = Api.banners(placement)
+            val (seconds, fresh) = Api.banners(placement)
             bannerCache[placement] = fresh
+            cachedInterval = seconds
             banners = fresh
+            interval = seconds
         } catch (e: Exception) {
             // keep whatever we had - the default slide is shown when empty
         }
@@ -79,10 +83,10 @@ fun BannerSlider(
     val pagerState = rememberPagerState(pageCount = { count })
     val uriHandler = LocalUriHandler.current
 
-    LaunchedEffect(count, pagerState) {
+    LaunchedEffect(count, pagerState, interval) {
         if (count <= 1) return@LaunchedEffect
         while (true) {
-            delay(4000)
+            delay(interval * 1000L)
             if (!pagerState.isScrollInProgress) {
                 pagerState.animateScrollToPage((pagerState.currentPage + 1) % count)
             }

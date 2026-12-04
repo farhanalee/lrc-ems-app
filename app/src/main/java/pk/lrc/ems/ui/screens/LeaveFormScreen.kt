@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -89,6 +90,7 @@ private data class SavedLeave(val name: String, val from: String, val to: String
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LeaveFormScreen() {
+    val app = pk.lrc.ems.ui.app()
     var empName by rememberSaveable { mutableStateOf("") }
     var selectedName by rememberSaveable { mutableStateOf("") }
     var designation by rememberSaveable { mutableStateOf("") }
@@ -125,7 +127,7 @@ fun LeaveFormScreen() {
             return@LaunchedEffect
         }
         delay(300)
-        suggestions = try { Api.employees(q) } catch (e: Exception) { emptyList() }
+        suggestions = try { Api.employeeSuggestions(q) } catch (e: Exception) { emptyList() }
     }
 
     fun submit() {
@@ -153,7 +155,7 @@ fun LeaveFormScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg).imePadding(), contentPadding = PaddingValues(bottom = 28.dp)) {
         // ---------- header + banner slider ----------
         item {
             Box(Modifier.fillMaxWidth()) {
@@ -168,8 +170,11 @@ fun LeaveFormScreen() {
                 }
                 Column(Modifier.statusBarsPadding().padding(horizontal = 18.dp).padding(top = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.EditCalendar, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x26FFFFFF)).clickable { app.nav.back() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
@@ -335,6 +340,7 @@ fun LeaveFormScreen() {
                 }
             },
             confirmButton = { TextButton(onClick = { saved = null }) { Text("Apply another") } },
+            dismissButton = { TextButton(onClick = { saved = null; app.nav.back() }) { Text("Done") } },
             containerColor = Color.White,
         )
     }

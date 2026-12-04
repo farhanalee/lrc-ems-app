@@ -187,3 +187,170 @@ val DefaultLeaveTypes = listOf(
     "Casual Leave", "Sick Leave", "Annual Leave", "Emergency Leave", "Half Day Leave", "Eid ul Fitr",
     "Eid ul Adha", "Ashura (Muharram)", "12 Rabi ul Awal", "Pakistan Day", "Independence Day", "Labor Day", "others",
 )
+
+// ---------------------------------------------------------------- v2 models
+
+data class VehicleFull(
+    val id: Int,
+    val vehicleNo: String,
+    val status: String,
+    val statusText: String,
+    val image: String?,
+    val document: String?,
+    val referee: String,
+    val driver: String,
+    val mobile: String,
+    val approved: Boolean,
+    val exempted: Boolean,
+    val discounted: Boolean,
+    val createdAt: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject) = VehicleFull(
+            id = o.optInt("id"),
+            vehicleNo = o.str("vehicle_no"),
+            status = o.str("status"),
+            statusText = o.str("status_text"),
+            image = o.str("image").ifBlank { null },
+            document = o.str("document").ifBlank { null },
+            referee = o.str("referee_name"),
+            driver = o.str("driver_owner_name"),
+            mobile = o.str("mobile_no"),
+            approved = o.optBoolean("approved"),
+            exempted = o.optBoolean("exempted"),
+            discounted = o.optBoolean("discounted"),
+            createdAt = o.str("created_at"),
+        )
+    }
+}
+
+data class VehicleList(val counts: Map<String, Int>, val vehicles: List<VehicleFull>)
+
+data class VehiclePass(
+    val id: Int,
+    val vehicleNo: String,
+    val holderName: String,
+    val cnic: String,
+    val address: String,
+    val issueDate: String,
+    val issuer: String,
+    val createdAt: String,
+    val scans: Int,
+    val qrImage: String,
+    val verifyUrl: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject) = VehiclePass(
+            o.optInt("id"), o.str("vehicle_no"), o.str("holder_name"), o.str("cnic_no"), o.str("address"),
+            o.str("issue_date"), o.str("issuer_name"), o.str("created_at"), o.optInt("scans"),
+            o.str("qr_image"), o.str("verify_url"),
+        )
+    }
+}
+
+data class PassScan(val vehicleNo: String, val holderName: String, val scannedAt: String, val totalScans: Int, val ip: String, val device: String) {
+    companion object {
+        fun fromJson(o: JSONObject) = PassScan(o.str("vehicle_no"), o.str("holder_name"), o.str("scanned_at"), o.optInt("total_scans"), o.str("ip"), o.str("device"))
+    }
+}
+
+data class ScanReport(val today: Int, val scans: List<PassScan>)
+
+data class EmployeeSummary(
+    val id: Int,
+    val empId: String,
+    val name: String,
+    val designation: String,
+    val department: String,
+    val mobile: String,
+    val active: Boolean,
+    val photo: String?,
+) {
+    companion object {
+        fun fromJson(o: JSONObject) = EmployeeSummary(
+            o.optInt("id"), o.str("emp_id"), o.str("name"), o.str("designation"), o.str("department"),
+            o.str("mobile"), o.optInt("status") == 1, o.str("photo").ifBlank { null },
+        )
+    }
+}
+
+data class EmployeeList(val active: Int, val inactive: Int, val employees: List<EmployeeSummary>)
+
+data class LabelValue(val label: String, val value: String)
+
+data class EmployeeDetail(val employee: EmployeeSummary, val fields: List<LabelValue>, val documents: List<LabelValue>)
+
+data class Designation(val name: String, val department: String)
+
+data class EmployeeOptions(val departments: List<String>, val designations: List<Designation>, val nextEmpId: String)
+
+data class PermissionItem(val key: String, val label: String, val description: String, val canGrant: Boolean)
+
+data class PermissionGroup(val key: String, val label: String, val items: List<PermissionItem>)
+
+data class PortalUser(
+    val id: Int,
+    val username: String,
+    val fullname: String,
+    val email: String,
+    val superAdmin: Boolean,
+    val fixed: Boolean,
+    val active: Boolean,
+    val permissions: List<String>,
+    val lastLogin: String,
+    val isMe: Boolean,
+    val editable: Boolean,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): PortalUser {
+            val perms = mutableListOf<String>()
+            o.optJSONArray("permissions")?.let { a -> for (i in 0 until a.length()) perms.add(a.optString(i)) }
+            return PortalUser(
+                o.optInt("id"), o.str("username"), o.str("fullname"), o.str("email"), o.optBoolean("super"),
+                o.optBoolean("fixed"), o.optBoolean("active", true), perms, o.str("last_login"),
+                o.optBoolean("is_me"), o.optBoolean("editable", true),
+            )
+        }
+    }
+}
+
+data class UsersData(val users: List<PortalUser>, val catalog: List<PermissionGroup>, val canMakeSuper: Boolean)
+
+data class BannerAdmin(
+    val id: Int,
+    val title: String,
+    val subtitle: String,
+    val image: String,
+    val link: String,
+    val placement: String,
+    val active: Boolean,
+    val startsOn: String,
+    val endsOn: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject) = BannerAdmin(
+            o.optInt("id"), o.str("title"), o.str("subtitle"), o.str("image"), o.str("link"),
+            o.str("placement"), o.optBoolean("active", true), o.str("starts_on"), o.str("ends_on"),
+        )
+    }
+}
+
+data class RecentLeave(
+    val name: String,
+    val designation: String,
+    val department: String,
+    val from: String,
+    val to: String,
+    val days: String,
+    val reason: String,
+    val state: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject) = RecentLeave(
+            o.str("name"), o.str("designation"), o.str("department"), o.str("from"), o.str("to"),
+            o.str("days"), o.str("reason"), o.str("state"),
+        )
+    }
+}
+
+data class HomeInfo(val user: User, val stats: VehicleStats?, val activeEmployees: Int?, val inactiveEmployees: Int?, val portalUrl: String)

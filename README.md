@@ -1,35 +1,32 @@
-# LRC EMS - Android app (native, Jetpack Compose)
+# LRC EMS - Android app (native, Jetpack Compose, no WebView)
 
-Native Android app for the EMS portal (no WebView). It talks to the portal's JSON API
-(`https://ems.lrcpk.com/api/`) with the same users and permissions as the website.
+Talks to the portal API (`https://ems.lrcpk.com/api/`). Same database, users and permissions as the web portal.
 
-## Screens
-| Tab | What it does |
+## Without login (public)
+- **Home**: header, banner slider (from the web), quick buttons, **Latest leaves** (recent 5, refreshes every minute), **Staff Login** button.
+- **Vehicle Search**: status only (Exempted / 50% / Pending / resident pass).
+- **Leave Search**: employee leave history.
+- **Leave Form** button shows a lock: it opens Login first, then the form.
+
+## After Staff Login (by permission - same as the portal)
+| Permission on portal | In the app |
 |---|---|
-| Login | Separate sign-in screen. Uses portal username/password, keeps you signed in (60-day token). |
-| Home | Greeting, **banner slider** (changed from the web), quick actions, vehicle numbers (if allowed). |
-| Vehicle | Live vehicle no. search: Exempted / 50% / Pending cards, photo, details, resident passes. Needs the "Vehicle No. Search" permission. |
-| Leaves | Employee leave search: profile card (total leaves, total days, last leave), 4-month warning, leave history cards. |
-| Leave Form | **Banner slider** on top + leave form: employee auto-suggest, designation/department auto-fill, date pickers, total days, leave type, late comer. Saves to the same Google Sheet as the web form. |
-| Profile | Account, permissions, logout. |
+| Vehicle No. Search | Full vehicle details in search |
+| View Vehicle Lists | All Vehicles (filters: All / Pending / Exempted / 50% / Approved) |
+| Add New Vehicle | Add Vehicle form (photo + document) |
+| Update / Approve / Delete | Approvals, edit, approve / unapprove, delete |
+| Resident Vehicle Pass | Pass list, new pass, edit, delete, QR card, share |
+| Pass Scan Monitor | Scan monitor (by day) |
+| Employees | Employee list, detail, active/inactive, **Add Employee** (same fields + photos as portal) |
+| Users & Permissions | Create / edit users, tick permissions, enable / disable / delete |
+| App Banners | Add / edit / hide / reorder banners, schedule dates, slide time |
+| Payroll, Letters, Departments, Complaints, Leave records | "Web Portal" button opens the portal in the browser |
+
+admin and farhan (and any Super Admin) see everything.
 
 ## Build the APK
-1. Install **Android Studio** (Ladybug or newer).
-2. File > Open > select this `LRC-EMS-App` folder. Let Gradle sync (needs internet the first time).
-3. Run on a phone: press the green Run button.
-4. APK for sharing: **Build > Build App Bundle(s) / APK(s) > Build APK(s)** ->
-   `app/build/outputs/apk/debug/app-debug.apk`.
-5. For Play Store: **Build > Generate Signed App Bundle / APK** and create your own keystore (keep it safe).
+1. Android Studio (Ladybug or newer) > Open > this folder. Wait for Gradle sync (internet needed first time).
+2. Build > Build APK(s) -> `app/build/outputs/apk/debug/app-debug.apk`
+3. Play Store: Build > Generate Signed App Bundle (make your own keystore).
 
-## Settings
-- Server address: `app/build.gradle.kts` -> `BASE_URL` (default `https://ems.lrcpk.com/`).
-- App name: `app/src/main/res/values/strings.xml`. Icon: `res/drawable/lrc_logo.png`.
-
-## Change the banner slider from the web
-Portal > Administration > **App Banners** (`admin/app-banners.php`). Add / hide / reorder images and choose
-where each shows: Everywhere, Home screen, Leave form screen or Login. The app picks it up on next open/refresh.
-
-## Server side (upload the web update first)
-`api/login.php`, `api/me.php`, `api/logout.php`, `api/home.php`, `api/banners.php`, `api/vehicles.php`,
-`api/leave_search.php`, `api/leave_submit.php`, `api/employees.php`, `admin/app-banners.php`.
-Tables `app_tokens` and `app_banners` are created automatically.
+Server address: `app/build.gradle.kts` -> `BASE_URL`.

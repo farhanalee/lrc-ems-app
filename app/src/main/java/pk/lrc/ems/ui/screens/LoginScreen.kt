@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -79,9 +80,9 @@ import pk.lrc.ems.ui.theme.Ems
 @Composable
 fun LoginScreen(
     lastUsername: String,
-    notice: String?,
     onLoggedIn: (String, User) -> Unit,
 ) {
+    val app = pk.lrc.ems.ui.app()
     var username by rememberSaveable { mutableStateOf(lastUsername) }
     var password by rememberSaveable { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -134,8 +135,11 @@ fun LoginScreen(
                 Modifier
                     .statusBarsPadding()
                     .padding(horizontal = 26.dp)
-                    .padding(top = 30.dp, bottom = 30.dp)
+                    .padding(top = 8.dp, bottom = 30.dp)
             ) {
+                IconButton(onClick = { app.nav.back() }, modifier = Modifier.padding(bottom = 10.dp).size(40.dp).clip(CircleShape).background(Color(0x1FFFFFFF))) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painterResource(R.drawable.lrc_logo), null,
@@ -154,19 +158,19 @@ fun LoginScreen(
                 ) {
                     Icon(Icons.Rounded.Shield, null, tint = Color(0xFFCFE0FF), modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Secure staff app", color = Color(0xFFCFE0FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Staff Login", color = Color(0xFFCFE0FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
                     buildAnnotatedString {
-                        append("Vehicles & Leaves,\n")
-                        withStyle(SpanStyle(color = Ems.Mint)) { append("in your pocket.") }
+                        append("Manage everything,\n")
+                        withStyle(SpanStyle(color = Ems.Mint)) { append("as per your access.") }
                     },
                     color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 38.sp,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Search vehicle status, check leave history and apply leave - the same data as the EMS portal.",
+                    "Login with your EMS portal account. Vehicles, passes, employees and leave form open according to your permissions.",
                     color = Color(0xFFB9CDF2), fontSize = 14.sp, lineHeight = 20.sp,
                 )
                 Spacer(Modifier.height(20.dp))
@@ -195,9 +199,6 @@ fun LoginScreen(
                     Text("Welcome back", style = MaterialTheme.typography.headlineMedium, color = Ems.Ink)
                     Text("Sign in with your EMS portal account.", color = Ems.Muted, style = MaterialTheme.typography.bodyMedium)
 
-                    if (notice != null && error == null) {
-                        MessageBanner(notice, Ems.Blue, Ems.BlueSoft, Icons.Rounded.Info)
-                    }
                     MessageBanner(error ?: "", Ems.Red, Ems.RedSoft, Icons.Rounded.ErrorOutline, visible = error != null)
 
                     EmsTextField(

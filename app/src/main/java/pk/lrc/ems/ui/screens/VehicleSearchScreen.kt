@@ -51,7 +51,6 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import pk.lrc.ems.data.Api
 import pk.lrc.ems.data.ResidentPass
-import pk.lrc.ems.data.User
 import pk.lrc.ems.data.Vehicle
 import pk.lrc.ems.data.VehicleSearchResult
 import pk.lrc.ems.ui.components.EmptyState
@@ -70,19 +69,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun VehicleSearchScreen(user: User) {
-    if (!user.can("vehicle_search")) {
-        Column(Modifier.fillMaxSize()) {
-            HeroHeader("Vehicle Search", "Exempted · 50% · Resident pass", Icons.Rounded.DirectionsCar)
-            EmptyState(
-                Icons.Rounded.Lock,
-                "No access to Vehicle Search",
-                "Ask the administrator to enable \"Vehicle No. Search\" for your account on the EMS portal.",
-            )
-        }
-        return
-    }
-
+fun VehicleSearchScreen() {
+    val app = pk.lrc.ems.ui.app()
+    val canEdit = app.can("vehicles_edit")
     var query by rememberSaveable { mutableStateOf("") }
     var result by remember { mutableStateOf<VehicleSearchResult?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -108,9 +97,9 @@ fun VehicleSearchScreen(user: User) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            HeroHeader("Vehicle Search", "Check status instantly · spaces & dashes ignored", Icons.Rounded.DirectionsCar) {
+            HeroHeader("Vehicle Search", "Check status instantly · spaces & dashes ignored", Icons.Rounded.DirectionsCar, onBack = { app.nav.back() }) {
                 HeroSearchField(
                     value = query,
                     onValueChange = { query = it.uppercase() },
@@ -151,7 +140,10 @@ fun VehicleSearchScreen(user: User) {
                     )
                 }
                 items(r.vehicles, key = { "v${it.id}" }) { v ->
-                    VehicleCard(v, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    VehicleCard(
+                        v, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        onEdit = if (canEdit) ({ app.open(pk.lrc.ems.ui.Screen.VehicleEdit(v.id)) }) else null,
+                    )
                 }
                 if (r.passes.isNotEmpty()) {
                     item {
@@ -180,7 +172,7 @@ private fun LegendDot(color: Color, label: String) {
 }
 
 @Composable
-private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier) {
+private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     val st = statusStyle(v.status, v.statusText)
     EmsCard(modifier = modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
         // photo / placeholder
@@ -223,6 +215,14 @@ private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier) {
                 InfoRow("Mobile", v.mobile, Icons.Rounded.Phone)
                 InfoRow("Registered", prettyDate(v.createdAt), Icons.Rounded.Event)
             }
+            if (onEdit != null) {
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onEdit,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("Update / Approve", fontWeight = FontWeight.Bold) }
+            }
         }
     }
 }
@@ -236,9 +236,9 @@ private fun PassCard(p: ResidentPass, modifier: Modifier = Modifier) {
             Pill("Valid pass", Ems.Green, Ems.GreenSoft, Icons.Rounded.Shield)
         }
         Spacer(Modifier.height(10.dp))
-        InfoRow("Pass holder", p.holderName, Icons.Rounded.Badge)
+        if (p.holderName.isNotBlank()) InfoRow("Pass holder", p.holderName, Icons.Rounded.Badge)
         InfoRow("Issue date", prettyDate(p.issueDate), Icons.Rounded.Event)
-        InfoRow("Issued by", p.issuer, Icons.Rounded.QrCode2)
+        if (p.issuer.isNotBlank()) InfoRow("Issued by", p.issuer, Icons.Rounded.QrCode2)
     }
 }
 

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Refresh
@@ -250,6 +251,7 @@ fun HeroHeader(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     Box(
@@ -273,9 +275,15 @@ fun HeroHeader(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x26FFFFFF)),
+                    Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0x26FFFFFF))
+                        .then(if (onBack != null) Modifier.clickable(onClick = onBack) else Modifier),
                     contentAlignment = Alignment.Center,
-                ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                ) {
+                    Icon(if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else icon, if (onBack != null) "Back" else null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall)

@@ -61,6 +61,7 @@ import pk.lrc.ems.ui.theme.Ems
 
 @Composable
 fun LeaveSearchScreen() {
+    val app = pk.lrc.ems.ui.app()
     var query by rememberSaveable { mutableStateOf("") }
     var result by remember { mutableStateOf<LeaveSearchResult?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -86,9 +87,9 @@ fun LeaveSearchScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            HeroHeader("Employee Leave Search", "Leave history from the leave register", Icons.Rounded.CalendarMonth) {
+            HeroHeader("Employee Leave Search", "Leave history from the leave register", Icons.Rounded.CalendarMonth, onBack = { app.nav.back() }) {
                 HeroSearchField(
                     value = query,
                     onValueChange = { query = it },
