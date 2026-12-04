@@ -94,6 +94,9 @@ import pk.lrc.ems.ui.components.PhotoPicker
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.Thumb
 import pk.lrc.ems.ui.components.TopBar
+import pk.lrc.ems.ui.components.ClayFab
+import pk.lrc.ems.ui.components.clayPage
+import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
 
 /* ===================== list ===================== */
@@ -114,7 +117,7 @@ fun EmployeesScreen() {
         try { data = Api.employees(query.trim(), status) } catch (e: Exception) { error = e.message }
     }
 
-    Box(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Box(Modifier.fillMaxSize().clayPage()) {
         Column(Modifier.fillMaxSize()) {
             TopBar("Employees", data?.let { "${it.active} active · ${it.inactive} inactive" } ?: "Staff records")
             Box(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp)) {
@@ -145,13 +148,7 @@ fun EmployeesScreen() {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { app.open(Screen.EmployeeAdd) },
-            icon = { Icon(Icons.Rounded.PersonAdd, null) },
-            text = { Text("Add employee", fontWeight = FontWeight.Bold) },
-            containerColor = Ems.Blue, contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp),
-        )
+        ClayFab("Add employee", Icons.Rounded.PersonAdd, Modifier.align(Alignment.BottomEnd)) { app.open(Screen.EmployeeAdd) }
     }
 }
 
@@ -171,7 +168,7 @@ fun EmployeeViewScreen(id: Int) {
         try { data = Api.employee(id) } catch (e: Exception) { error = e.message }
     }
 
-    Column(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Column(Modifier.fillMaxSize().clayPage()) {
         TopBar(data?.employee?.name ?: "Employee", data?.employee?.empId ?: "")
         val d = data
         when {
@@ -190,14 +187,16 @@ fun EmployeeViewScreen(id: Int) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
+                    ClayButton(
+                        if (d.employee.active) "Mark as inactive" else "Mark as active",
                         onClick = {
                             scope.launch {
                                 try { app.showMessage(Api.setEmployeeStatus(id, !d.employee.active)); reload++ } catch (e: Exception) { app.showMessage(e.message ?: "Failed") }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                    ) { Text(if (d.employee.active) "Mark as inactive" else "Mark as active", fontWeight = FontWeight.Bold, color = if (d.employee.active) Ems.Red else Ems.Green) }
+                        modifier = Modifier.fillMaxWidth(),
+                        tint = if (d.employee.active) Ems.Red else Ems.Green,
+                    )
                 }
                 EmsCard {
                     Text("Record", style = MaterialTheme.typography.titleMedium, color = Ems.Ink)

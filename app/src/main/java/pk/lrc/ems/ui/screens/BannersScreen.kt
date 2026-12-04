@@ -79,7 +79,10 @@ import pk.lrc.ems.ui.components.NoAccess
 import pk.lrc.ems.ui.components.PhotoPicker
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.TopBar
+import pk.lrc.ems.ui.components.ClayFab
+import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
 
 private val placements = listOf("home" to "Home screen", "leave" to "Leave form", "all" to "Both")
 private var lastBanners: List<BannerAdmin> = emptyList()
@@ -103,7 +106,7 @@ fun BannersScreen() {
         scope.launch { try { app.showMessage(block()); reload++ } catch (e: Exception) { app.showMessage(e.message ?: "Failed") } }
     }
 
-    Box(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Box(Modifier.fillMaxSize().clayPage()) {
         Column(Modifier.fillMaxSize()) {
             TopBar("App banners", "Slider on the app home screen")
             Text("SLIDE CHANGES EVERY", color = Ems.Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp))
@@ -119,7 +122,7 @@ fun BannersScreen() {
                 else -> LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(list, key = { _, b -> b.id }) { i, b ->
                         EmsCard(padding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Ems.HeroBrush)) {
+                            Box(Modifier.padding(10.dp).fillMaxWidth().aspectRatio(16f / 9f).clay(Ems.Blue, 22.dp, depth = 8.dp, brush = Ems.HeroBrush)) {
                                 AsyncImage(model = b.image, contentDescription = b.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(if (b.active) 1f else 0.45f))
                                 Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (b.active) Pill("Live", Ems.Green, Ems.GreenSoft) else Pill("Hidden", Ems.Muted, Color(0xFFEEF1F6))
@@ -149,13 +152,7 @@ fun BannersScreen() {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { app.open(Screen.BannerEdit(null)) },
-            icon = { Icon(Icons.Rounded.Add, null) },
-            text = { Text("Add banner", fontWeight = FontWeight.Bold) },
-            containerColor = Ems.Blue, contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp),
-        )
+        ClayFab("Add banner", Icons.Rounded.Add, Modifier.align(Alignment.BottomEnd)) { app.open(Screen.BannerEdit(null)) }
     }
     deleting?.let { b ->
         ConfirmDialog("Delete banner?", "It will be removed from the app slider.", onConfirm = { act { Api.bannerAction("delete", b.id) } }, onDismiss = { deleting = null })

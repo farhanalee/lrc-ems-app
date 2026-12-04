@@ -87,11 +87,11 @@ fun MainScreen(
             ) { current ->
                 stateHolder.SaveableStateProvider(current.name) {
                     when (current) {
-                        Tab.Home -> HomeScreen(user, onOpen = { tabIndex = it.ordinal }, onUserRefreshed = onUserRefreshed)
-                        Tab.Vehicles -> VehicleSearchScreen(user)
+                        Tab.Home -> HomeScreen()
+                        Tab.Vehicles -> VehicleSearchScreen()
                         Tab.Leaves -> LeaveSearchScreen()
                         Tab.Apply -> LeaveFormScreen()
-                        Tab.Profile -> ProfileScreen(user, onLogout = onLogout)
+                        Tab.Profile -> ProfileScreen()
                     }
                 }
             }

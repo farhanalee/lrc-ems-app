@@ -74,7 +74,11 @@ import pk.lrc.ems.ui.components.EmsCard
 import pk.lrc.ems.ui.components.EmsTextField
 import pk.lrc.ems.ui.components.GradientButton
 import pk.lrc.ems.ui.components.MessageBanner
+import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.components.HeroHeader
+import pk.lrc.ems.ui.components.SwitchRow
+import pk.lrc.ems.ui.theme.clay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -155,36 +159,12 @@ fun LeaveFormScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg).imePadding(), contentPadding = PaddingValues(bottom = 28.dp)) {
-        // ---------- header + banner slider ----------
+    LazyColumn(Modifier.fillMaxSize().clayPage().imePadding(), contentPadding = PaddingValues(bottom = 28.dp)) {
+        // ---------- clay header + banner slider ----------
         item {
-            Box(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-                        .background(Ems.HeroBrush)
-                ) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp).size(200.dp).border(34.dp, Color(0x10FFFFFF), CircleShape))
-                }
-                Column(Modifier.statusBarsPadding().padding(horizontal = 18.dp).padding(top = 14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x26FFFFFF)).clickable { app.nav.back() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("Employee Leave Form", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                            Text("Saved to the leave register instantly", color = Color(0xFFC4D6FF), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    BannerSlider(placement = "leave")
-                }
+            Column {
+                HeroHeader("Employee Leave Form", "Saved to the leave register instantly", Icons.Rounded.EditCalendar, onBack = { app.nav.back() })
+                BannerSlider(placement = "leave", modifier = Modifier.padding(top = 12.dp))
             }
         }
 
@@ -211,10 +191,9 @@ fun LeaveFormScreen() {
                         Modifier
                             .padding(top = 6.dp)
                             .fillMaxWidth()
-                            .heightIn(max = 260.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(1.dp, Ems.Line, RoundedCornerShape(14.dp))
-                            .background(Color.White)
+                            .padding(top = 6.dp)
+                            .heightIn(max = 280.dp)
+                            .clay(Ems.Card, 22.dp, depth = 10.dp)
                     ) {
                         suggestions.take(6).forEachIndexed { i, emp ->
                             if (i > 0) HorizontalDivider(color = Ems.Line)
@@ -232,7 +211,7 @@ fun LeaveFormScreen() {
                                     .padding(horizontal = 14.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Ems.BlueSoft), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(34.dp).clay(Ems.BlueSoft, 16.dp, depth = 6.dp), contentAlignment = Alignment.Center) {
                                     Text(emp.name.take(1).uppercase(), color = Ems.Blue, fontWeight = FontWeight.ExtraBold)
                                 }
                                 Spacer(Modifier.width(12.dp))
@@ -258,7 +237,7 @@ fun LeaveFormScreen() {
 
                 Spacer(Modifier.height(12.dp))
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ems.Bg).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clayPage().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Total days", color = Ems.Ink2, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -272,7 +251,7 @@ fun LeaveFormScreen() {
                 Spacer(Modifier.height(12.dp))
                 Box {
                     PickerField("Leave type", leaveType, Icons.Rounded.Category, Modifier.fillMaxWidth(), trailing = Icons.Rounded.ArrowDropDown) { typeMenu = true }
-                    DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
+                    DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }, shape = RoundedCornerShape(22.dp), containerColor = Ems.Card) {
                         leaveTypes.forEach { t ->
                             DropdownMenuItem(
                                 text = { Text(if (t == "others") "Others" else t) },
@@ -283,25 +262,7 @@ fun LeaveFormScreen() {
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (lateComer) Ems.RedSoft else Ems.Bg)
-                        .clickable { lateComer = !lateComer }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Mark as late comer", fontWeight = FontWeight.Bold, color = Ems.Ink)
-                        Text("Shows a late comer badge on this leave", color = Ems.Muted, fontSize = 12.sp)
-                    }
-                    Switch(
-                        checked = lateComer,
-                        onCheckedChange = { lateComer = it },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Ems.Red, checkedThumbColor = Color.White),
-                    )
-                }
+                SwitchRow("Mark as late comer", "Shows a late comer badge on this leave", lateComer, color = Ems.Red) { lateComer = it }
 
                 Spacer(Modifier.height(16.dp))
                 MessageBanner(error ?: "", Ems.Red, Ems.RedSoft, Icons.Rounded.ErrorOutline, visible = error != null)
@@ -341,7 +302,8 @@ fun LeaveFormScreen() {
             },
             confirmButton = { TextButton(onClick = { saved = null }) { Text("Apply another") } },
             dismissButton = { TextButton(onClick = { saved = null; app.nav.back() }) { Text("Done") } },
-            containerColor = Color.White,
+            containerColor = Ems.Card,
+            shape = RoundedCornerShape(32.dp),
         )
     }
 }

@@ -1,10 +1,14 @@
 package pk.lrc.ems.ui.components
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,44 +23,54 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
 import pk.lrc.ems.R
 import pk.lrc.ems.data.Api
 import pk.lrc.ems.data.Banner
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
+import kotlin.math.abs
 
-/** Cache so switching tabs does not reload banners every time. */
+/** Cache so switching screens does not reload banners every time. */
 private val bannerCache = mutableMapOf<String, List<Banner>>()
 private var cachedInterval = 4
 
+/** How far a page is from the centre (0 = centred, 1 = one page away). Signed. */
+private fun PagerState.offsetFor(page: Int): Float = (currentPage - page) + currentPageOffsetFraction
+
 /**
- * Banner slider. Images come from admin/app-banners.php on the portal,
- * so they can be changed from the web without updating the app.
+ * Smooth clay banner carousel.
+ * - Loops forever in one direction (no jump back from the last to the first banner).
+ * - Eased slide (900 ms), neighbours peek in, scale down and fade; image has a soft parallax.
+ * - Pauses while the user swipes, continues afterwards.
+ * Images come from admin/app-banners.php on the portal.
  */
 @Composable
 fun BannerSlider(
@@ -65,93 +79,120 @@ fun BannerSlider(
     refreshKey: Int = 0,
 ) {
     var banners by remember(placement) { mutableStateOf(bannerCache[placement] ?: emptyList()) }
-    var interval by remember { mutableStateOf(cachedInterval) }
+    var interval by remember { mutableIntStateOf(cachedInterval) }
 
     LaunchedEffect(placement, refreshKey) {
         try {
             val (seconds, fresh) = Api.banners(placement)
             bannerCache[placement] = fresh
             cachedInterval = seconds
-            banners = fresh
+            if (fresh != banners) banners = fresh
             interval = seconds
         } catch (e: Exception) {
-            // keep whatever we had - the default slide is shown when empty
+            // keep what we have - the built-in slide is shown when empty
         }
     }
 
     val count = if (banners.isEmpty()) 1 else banners.size
-    val pagerState = rememberPagerState(pageCount = { count })
     val uriHandler = LocalUriHandler.current
 
-    LaunchedEffect(count, pagerState, interval) {
-        if (count <= 1) return@LaunchedEffect
-        while (true) {
-            delay(interval * 1000L)
-            if (!pagerState.isScrollInProgress) {
-                pagerState.animateScrollToPage((pagerState.currentPage + 1) % count)
+    key(count) {
+        val looping = count > 1
+        val start = if (looping) (Int.MAX_VALUE / 2).let { it - it % count } else 0
+        val pagerState = rememberPagerState(initialPage = start, pageCount = { if (looping) Int.MAX_VALUE else 1 })
+        val dragged by pagerState.interactionSource.collectIsDraggedAsState()
+
+        LaunchedEffect(looping, dragged, interval) {
+            if (!looping || dragged) return@LaunchedEffect
+            while (true) {
+                delay(interval * 1000L)
+                pagerState.animateScrollToPage(
+                    pagerState.currentPage + 1,
+                    animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                )
             }
         }
-    }
 
-    Column(modifier.fillMaxWidth().animateContentSize()) {
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = 0.dp),
-            pageSpacing = 12.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) { page ->
-            val shape = RoundedCornerShape(22.dp)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .shadow(14.dp, shape, spotColor = Color(0x40102A6B))
-                    .clip(shape)
-                    .background(Ems.HeroBrush)
-            ) {
-                val b = banners.getOrNull(page)
-                if (b == null) {
-                    DefaultSlide()
-                } else {
-                    SubcomposeAsyncImage(
-                        model = b.image,
-                        contentDescription = b.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (b.link.isNotBlank()) Modifier.clickable { runCatching { uriHandler.openUri(b.link) } } else Modifier),
-                        loading = { Box(Modifier.fillMaxSize().background(Ems.HeroBrush)) },
-                        error = { DefaultSlide() },
-                    )
-                    if (b.title.isNotBlank() || b.subtitle.isNotBlank()) {
-                        Column(
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-                                .padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 14.dp)
-                        ) {
-                            if (b.title.isNotBlank()) Text(b.title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (b.subtitle.isNotBlank()) Text(b.subtitle, color = Color(0xE6FFFFFF), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(modifier.fillMaxWidth()) {
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = if (looping) 18.dp else 4.dp),
+                pageSpacing = 10.dp,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxWidth(),
+            ) { page ->
+                val index = Math.floorMod(page, count)
+                val b = banners.getOrNull(index)
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            val off = abs(pagerState.offsetFor(page)).coerceIn(0f, 1f)
+                            val s = lerp(1f, 0.88f, off)
+                            scaleX = s
+                            scaleY = s
+                            alpha = lerp(1f, 0.6f, off)
+                        }
+                        .padding(vertical = 10.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clay(Ems.Blue, 30.dp, depth = 14.dp, brush = Ems.HeroBrush)
+                ) {
+                    if (b == null) {
+                        DefaultSlide()
+                    } else {
+                        SubcomposeAsyncImage(
+                            model = b.image,
+                            contentDescription = b.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    // parallax: the photo moves slower than the card
+                                    val off = pagerState.offsetFor(page).coerceIn(-1f, 1f)
+                                    translationX = off * size.width * 0.18f
+                                    scaleX = 1.2f
+                                    scaleY = 1.2f
+                                }
+                                .then(if (b.link.isNotBlank()) Modifier.clickable { runCatching { uriHandler.openUri(b.link) } } else Modifier),
+                            loading = { Box(Modifier.fillMaxSize().background(Ems.HeroBrush)) },
+                            error = { DefaultSlide() },
+                        )
+                        if (b.title.isNotBlank() || b.subtitle.isNotBlank()) {
+                            Column(
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xA6141A45))))
+                                    .graphicsLayer {
+                                        val off = abs(pagerState.offsetFor(page)).coerceIn(0f, 1f)
+                                        alpha = 1f - off
+                                        translationY = off * 40f
+                                    }
+                                    .padding(start = 18.dp, end = 18.dp, top = 34.dp, bottom = 16.dp)
+                            ) {
+                                if (b.title.isNotBlank()) Text(b.title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (b.subtitle.isNotBlank()) Text(b.subtitle, color = Color(0xE6FFFFFF), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
-        }
-        if (count > 1) {
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                repeat(count) { i ->
-                    val selected = pagerState.currentPage == i
-                    val w by animateDpAsState(if (selected) 22.dp else 7.dp, label = "dot")
-                    Box(
-                        Modifier
-                            .padding(horizontal = 3.dp)
-                            .height(7.dp)
-                            .width(w)
-                            .clip(CircleShape)
-                            .background(if (selected) Ems.Blue else Color(0xFFC7D2E3))
-                    )
+            if (looping) {
+                Spacer(Modifier.height(6.dp))
+                val selected = Math.floorMod(pagerState.currentPage, count)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    repeat(count) { i ->
+                        val on = selected == i
+                        val w by animateDpAsState(if (on) 26.dp else 9.dp, spring(dampingRatio = 0.6f, stiffness = 300f), label = "dot")
+                        val c by animateColorAsState(if (on) Ems.Blue else Color(0xFFD3D9F2), tween(400), label = "dotc")
+                        Box(
+                            Modifier
+                                .padding(horizontal = 4.dp)
+                                .height(9.dp)
+                                .width(w)
+                                .clay(c, 5.dp, depth = 3.dp)
+                        )
+                    }
                 }
             }
         }
@@ -162,29 +203,21 @@ fun BannerSlider(
 @Composable
 private fun DefaultSlide() {
     Box(Modifier.fillMaxSize().background(Ems.HeroBrush)) {
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 0.dp)
-                .size(190.dp)
-                .border(30.dp, Color(0x12FFFFFF), CircleShape)
-        )
+        ClayBubbles()
         Row(
             Modifier.align(Alignment.CenterStart).padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(R.drawable.lrc_logo),
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(5.dp),
-            )
-            Spacer(Modifier.width(14.dp))
+            Box(Modifier.size(70.dp).clay(Color.White, 24.dp, depth = 10.dp).padding(8.dp)) {
+                Image(painter = painterResource(R.drawable.lrc_logo), contentDescription = null, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.width(16.dp))
             Column {
                 Text("LRC (Private) Ltd.", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
-                Text("Employee & Vehicle Management", color = Color(0xFFC4D6FF), fontSize = 13.sp)
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0x334FE0A8)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("Link Road Company", color = Ems.Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Employee & Vehicle Management", color = Color(0xFFE2E8FF), fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.clay(Color(0xFF9CF2D2), 50.dp, depth = 4.dp).padding(horizontal = 12.dp, vertical = 5.dp)) {
+                    Text("Link Road Company", color = Color(0xFF0E6B4C), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }

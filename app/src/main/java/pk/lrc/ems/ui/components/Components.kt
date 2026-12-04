@@ -1,10 +1,19 @@
 package pk.lrc.ems.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,67 +29,64 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import pk.lrc.ems.ui.theme.ClayBox
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
+import pk.lrc.ems.ui.theme.clayInset
+import pk.lrc.ems.ui.theme.clayPress
 
 /* ---------------- cards & headings ---------------- */
 
+/** Puffy clay card. */
 @Composable
 fun EmsCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(18.dp),
     onClick: (() -> Unit)? = null,
+    color: Color = Ems.Card,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    Surface(
-        modifier = modifier
-            .shadow(10.dp, shape, ambientColor = Color(0x14101C3A), spotColor = Color(0x1A101C3A))
-            .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier),
-        shape = shape,
-        color = Color.White,
-        border = BorderStroke(1.dp, Ems.Line),
-    ) {
+    ClayBox(modifier = modifier, color = color, radius = 24.dp, depth = 12.dp, onClick = onClick) {
         Column(Modifier.padding(padding), content = content)
     }
 }
@@ -88,15 +94,26 @@ fun EmsCard(
 @Composable
 fun SectionTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Ems.Ink, modifier = Modifier.weight(1f))
+        // glowing accent capsule + bold title
+        Box(
+            Modifier
+                .size(width = 6.dp, height = 22.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Ems.HeroBrush)
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = Ems.Ink)
+        }
         trailing?.invoke()
     }
 }
 
+/** Little clay blob holding an icon. */
 @Composable
 fun IconBadge(icon: ImageVector, tint: Color, background: Color, size: Dp = 44.dp, iconSize: Dp = 22.dp) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(background),
+        Modifier.size(size).clay(background, size * 0.36f, depth = 6.dp),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize)) }
 }
@@ -104,13 +121,14 @@ fun IconBadge(icon: ImageVector, tint: Color, background: Color, size: Dp = 44.d
 @Composable
 fun Avatar(initials: String, size: Dp = 48.dp, fontSize: Int = 17) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Ems.AvatarBrush),
+        Modifier.size(size).clay(Ems.Peach, size * 0.36f, depth = 8.dp, brush = Ems.AvatarBrush),
         contentAlignment = Alignment.Center,
     ) { Text(initials, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = fontSize.sp) }
 }
 
 /* ---------------- buttons & fields ---------------- */
 
+/** Big puffy clay button (blue). */
 @Composable
 fun GradientButton(
     text: String,
@@ -119,54 +137,100 @@ fun GradientButton(
     loading: Boolean = false,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    brush: Brush = Ems.ButtonBrush,
+    color: Color = Ems.Blue,
 ) {
     val active = enabled && !loading
-    Button(
-        onClick = onClick,
-        enabled = active,
-        modifier = modifier.height(54.dp),
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .height(58.dp)
+            .clayPress(interaction)
+            .clay(color, 22.dp, depth = if (active) 12.dp else 4.dp, brush = if (active) brush else Brush.verticalGradient(listOf(Color(0xFFB9BEE6), Color(0xFFA3A9D6))))
+            .clickable(interactionSource = interaction, indication = null, enabled = active, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .background(if (active) Ems.ButtonBrush else Brush.horizontalGradient(listOf(Color(0xFF9DB4E8), Color(0xFF8EA6DD)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (loading) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    if (icon != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
+        if (loading) {
+            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, letterSpacing = 0.2.sp)
+                if (icon != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
     }
 }
 
+/** Soft clay button for secondary actions (white clay, coloured text). */
 @Composable
-fun emsFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Ems.Blue2,
-    unfocusedBorderColor = Color(0xFFD8E0EC),
-    focusedContainerColor = Color.White,
-    unfocusedContainerColor = Color(0xFFFBFCFE),
-    disabledContainerColor = Color(0xFFF4F7FB),
-    disabledBorderColor = Color(0xFFE1E7F0),
-    disabledTextColor = Ems.Ink,
+fun ClayButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    tint: Color = Ems.Blue,
+    color: Color = Ems.Card,
+    enabled: Boolean = true,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier
+            .height(50.dp)
+            .clayPress(interaction)
+            .clay(color, 18.dp, depth = 8.dp)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
+            if (text.isNotEmpty()) Spacer(Modifier.width(7.dp))
+        }
+        if (text.isNotEmpty()) Text(text, color = tint, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
+    }
+}
+
+/** Round clay icon button. */
+@Composable
+fun ClayIconButton(icon: ImageVector, contentDescription: String?, onClick: () -> Unit, tint: Color = Ems.Ink, color: Color = Ems.Card, size: Dp = 44.dp, enabled: Boolean = true) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .size(size)
+            .clayPress(interaction)
+            .clay(color, size / 2, depth = 7.dp)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(size * 0.48f)) }
+}
+
+@Composable
+fun emsFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    disabledContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    disabledIndicatorColor = Color.Transparent,
+    errorIndicatorColor = Color.Transparent,
+    cursorColor = Ems.Blue,
+    focusedLabelColor = Ems.Blue,
+    unfocusedLabelColor = Ems.Muted,
     disabledLabelColor = Ems.Muted,
-    disabledLeadingIconColor = Ems.Muted,
-    disabledTrailingIconColor = Ems.Muted,
+    disabledTextColor = Ems.Ink,
     focusedLeadingIconColor = Ems.Blue,
     unfocusedLeadingIconColor = Ems.Muted,
+    disabledLeadingIconColor = Ems.Muted,
+    disabledTrailingIconColor = Ems.Muted,
 )
 
+/** Text field pressed into the clay (inset look). */
 @Composable
 fun EmsTextField(
     value: String,
@@ -179,22 +243,22 @@ fun EmsTextField(
     readOnly: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val leadingSlot: (@Composable () -> Unit)? = if (leading != null) {
         { Icon(leading, null) }
     } else null
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = modifier.fillMaxWidth().clayInset(radius = 20.dp, depth = 7.dp),
         singleLine = true,
         enabled = enabled,
         readOnly = readOnly,
         leadingIcon = leadingSlot,
         trailingIcon = trailing,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = emsFieldColors(),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -202,7 +266,7 @@ fun EmsTextField(
     )
 }
 
-/** White search box used inside the blue headers. */
+/** Puffy white search box used on the coloured headers. */
 @Composable
 fun HeroSearchField(
     value: String,
@@ -215,11 +279,13 @@ fun HeroSearchField(
     TextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(16.dp, RoundedCornerShape(18.dp), spotColor = Color(0x55000000)),
-        placeholder = { Text(placeholder, color = Color(0xFF94A3B8), fontSize = 15.sp) },
-        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Ems.Blue) },
+        modifier = modifier.fillMaxWidth().clay(Ems.Card, 24.dp, depth = 10.dp),
+        placeholder = { Text(placeholder, color = Color(0xFF9DA3C2), fontSize = 15.sp, maxLines = 1) },
+        leadingIcon = {
+            Box(Modifier.size(36.dp).clay(Ems.BlueSoft, 12.dp, depth = 4.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Search, null, tint = Ems.Blue, modifier = Modifier.size(20.dp))
+            }
+        },
         trailingIcon = {
             when {
                 loading -> CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp), color = Ems.Blue)
@@ -227,7 +293,7 @@ fun HeroSearchField(
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         textStyle = if (plateStyle)
             MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, letterSpacing = 1.5.sp, color = Ems.Ink)
         else MaterialTheme.typography.bodyLarge.copy(color = Ems.Ink),
@@ -236,8 +302,8 @@ fun HeroSearchField(
             imeAction = ImeAction.Search,
         ),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             cursorColor = Ems.Blue,
@@ -245,7 +311,7 @@ fun HeroSearchField(
     )
 }
 
-/** Blue gradient page header with title, subtitle and optional content (e.g. a search box). */
+/** Floating clay header slab with title, subtitle and optional content (e.g. a search box). */
 @Composable
 fun HeroHeader(
     title: String,
@@ -256,38 +322,26 @@ fun HeroHeader(
 ) {
     Box(
         Modifier
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp)
+            .padding(top = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-            .background(Ems.HeroBrush)
+            .clay(Ems.Blue, 34.dp, depth = 16.dp, brush = Ems.HeroBrush)
     ) {
-        // decorative ring
-        Box(
-            Modifier
-                .padding(start = 250.dp, top = 10.dp)
-                .size(220.dp)
-                .border(34.dp, Color(0x10FFFFFF), CircleShape)
-        )
-        Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(top = 14.dp, bottom = 24.dp)
-        ) {
+        ClayBubbles()
+        Column(Modifier.padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(Color(0x26FFFFFF))
-                        .then(if (onBack != null) Modifier.clickable(onClick = onBack) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else icon, if (onBack != null) "Back" else null, tint = Color.White, modifier = Modifier.size(22.dp))
+                if (onBack != null) {
+                    ClayIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tint = Ems.Blue, size = 42.dp)
+                } else {
+                    Box(Modifier.size(42.dp).clay(Color(0x38FFFFFF), 14.dp, depth = 0.dp).border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                    Text(subtitle, color = Color(0xFFC4D6FF), style = MaterialTheme.typography.bodySmall)
+                    Text(subtitle, color = Color(0xFFE2E8FF), style = MaterialTheme.typography.bodySmall)
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -296,21 +350,62 @@ fun HeroHeader(
     }
 }
 
+/** Floating glass orbs drifting in depth - decoration on lit (coloured) panels. */
+@Composable
+fun ClayBubbles(light: Color = Color(0x33FFFFFF)) {
+    val t = rememberInfiniteTransition(label = "orbs")
+    val bob by t.animateFloat(-6f, 6f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "bob")
+    val bob2 by t.animateFloat(5f, -5f, infiniteRepeatable(tween(3400), RepeatMode.Reverse), label = "bob2")
+    Box(Modifier.fillMaxWidth()) {
+        GlassOrb(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 14.dp)
+                .graphicsLayer { translationY = bob * density }
+                .size(58.dp)
+        )
+        GlassOrb(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 74.dp, end = 70.dp)
+                .graphicsLayer { translationY = bob2 * density }
+                .size(24.dp)
+        )
+    }
+}
+
+/** A glossy glass sphere: radial body + specular highlight + rim. */
+@Composable
+fun GlassOrb(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val r = size.minDimension / 2f
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0x66FFFFFF), Color(0x1FFFFFFF), Color(0x0AFFFFFF)),
+                center = androidx.compose.ui.geometry.Offset(center.x - r * 0.35f, center.y - r * 0.35f),
+                radius = r * 1.4f,
+            ),
+            r,
+        )
+        drawCircle(Color(0x8CFFFFFF), r, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+        drawCircle(Color(0xCCFFFFFF), r * 0.18f, androidx.compose.ui.geometry.Offset(center.x - r * 0.38f, center.y - r * 0.42f))
+    }
+}
+
 /* ---------------- vehicle bits ---------------- */
 
 @Composable
 fun PlateChip(text: String, large: Boolean = false, masked: Boolean = false) {
-    val shape = RoundedCornerShape(if (large) 12.dp else 8.dp)
+    val shape = RoundedCornerShape(if (large) 14.dp else 10.dp)
     Row(
         Modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFEEF2F7))))
-            .border(if (large) 3.dp else 2.dp, Color(0xFF1B2537), shape)
+            .clay(Color.White, if (large) 14.dp else 10.dp, depth = if (large) 7.dp else 4.dp)
+            .border(if (large) 2.dp else 1.2.dp, Color(0xFF2E3466), shape)
             .padding(start = if (large) 8.dp else 5.dp, end = if (large) 16.dp else 10.dp, top = if (large) 7.dp else 4.dp, bottom = if (large) 7.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.clip(RoundedCornerShape(4.dp)).background(Ems.Green).padding(horizontal = 4.dp, vertical = 2.dp)
+            Modifier.clip(RoundedCornerShape(5.dp)).background(Ems.Green).padding(horizontal = 4.dp, vertical = 2.dp)
         ) { Text("PK", color = Color.White, fontSize = if (large) 11.sp else 9.sp, fontWeight = FontWeight.ExtraBold) }
         Spacer(Modifier.width(if (large) 10.dp else 7.dp))
         Text(
@@ -319,7 +414,7 @@ fun PlateChip(text: String, large: Boolean = false, masked: Boolean = false) {
             fontWeight = FontWeight.ExtraBold,
             fontSize = if (large) 22.sp else 14.sp,
             letterSpacing = if (large) 2.sp else 1.sp,
-            color = if (masked) Ems.Muted else Color(0xFF0B1220),
+            color = if (masked) Ems.Muted else Ems.Ink,
             maxLines = 1,
         )
     }
@@ -331,13 +426,14 @@ fun statusStyle(status: String, text: String = ""): StatusStyle = when (status) 
     "exempted" -> StatusStyle(Ems.Green, Ems.GreenSoft, Icons.Rounded.CheckCircle, text.ifBlank { "Fully Exempted" }, "No challan for this vehicle")
     "discounted" -> StatusStyle(Ems.Violet, Ems.VioletSoft, Icons.Rounded.Percent, text.ifBlank { "50% Discounted" }, "Only 50% challan applies")
     "pending" -> StatusStyle(Ems.Amber, Ems.AmberSoft, Icons.Rounded.HourglassTop, text.ifBlank { "Pending Approval" }, "Waiting for approval - normal rules apply")
-    else -> StatusStyle(Ems.Muted, Color(0xFFEEF1F6), Icons.AutoMirrored.Rounded.HelpOutline, text.ifBlank { "No Concession" }, "Approved, but no concession selected")
+    else -> StatusStyle(Ems.Muted, Color(0xFFEDEFF8), Icons.AutoMirrored.Rounded.HelpOutline, text.ifBlank { "No Concession" }, "Approved, but no concession selected")
 }
 
+/** Small clay pill. */
 @Composable
 fun Pill(text: String, color: Color, background: Color, icon: ImageVector? = null) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 10.dp, vertical = 5.dp),
+        Modifier.clay(background, 50.dp, depth = 3.dp).padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -352,7 +448,9 @@ fun Pill(text: String, color: Color, background: Color, icon: ImageVector? = nul
 fun InfoRow(label: String, value: String, icon: ImageVector? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
-            Icon(icon, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(17.dp))
+            Box(Modifier.size(30.dp).clay(Ems.BlueSoft, 10.dp, depth = 3.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Ems.Blue, modifier = Modifier.size(16.dp))
+            }
             Spacer(Modifier.width(10.dp))
         }
         Text(label, color = Ems.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -367,11 +465,14 @@ fun InfoRow(label: String, value: String, icon: ImageVector? = null) {
 
 @Composable
 fun EmptyState(icon: ImageVector, title: String, text: String = "", modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "empty")
+    val bob by t.animateFloat(-4f, 4f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "bob")
     Column(modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFFE9EEF7)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color(0xFF8FA3C4), modifier = Modifier.size(32.dp))
-        }
-        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.graphicsLayer { translationY = bob * density }.size(84.dp).clay(Ems.BlueSoft, 30.dp, depth = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = Ems.Blue, modifier = Modifier.size(36.dp)) }
+        Spacer(Modifier.height(18.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ems.Ink, textAlign = TextAlign.Center)
         if (text.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
@@ -383,18 +484,14 @@ fun EmptyState(icon: ImageVector, title: String, text: String = "", modifier: Mo
 @Composable
 fun ErrorState(message: String, onRetry: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 30.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(Ems.RedSoft), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.WifiOff, null, tint = Ems.Red, modifier = Modifier.size(32.dp))
+        Box(Modifier.size(84.dp).clay(Ems.RedSoft, 30.dp, depth = 12.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.WifiOff, null, tint = Ems.Red, modifier = Modifier.size(36.dp))
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = Ems.Ink2, textAlign = TextAlign.Center)
         if (onRetry != null) {
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = onRetry, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Ems.Navy2)) {
-                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Try again")
-            }
+            Spacer(Modifier.height(16.dp))
+            ClayButton("Try again", onRetry, icon = Icons.Rounded.Refresh)
         }
     }
 }
@@ -402,17 +499,19 @@ fun ErrorState(message: String, onRetry: (() -> Unit)? = null) {
 @Composable
 fun LoadingBlock(text: String = "Loading…") {
     Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator(color = Ems.Blue, strokeWidth = 3.dp)
-        Spacer(Modifier.height(12.dp))
+        Box(Modifier.size(64.dp).clay(Ems.Card, 32.dp, depth = 10.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Ems.Blue, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(14.dp))
         Text(text, color = Ems.Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 fun MessageBanner(text: String, color: Color, background: Color, icon: ImageVector, visible: Boolean = true) {
-    AnimatedVisibility(visible) {
+    AnimatedVisibility(visible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(background).padding(14.dp),
+            Modifier.fillMaxWidth().clay(background, 20.dp, depth = 6.dp).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

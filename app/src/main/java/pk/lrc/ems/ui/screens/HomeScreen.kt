@@ -79,6 +79,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import pk.lrc.ems.R
+import pk.lrc.ems.ui.theme.clayPress
+import pk.lrc.ems.ui.theme.ClayBox
+import pk.lrc.ems.ui.components.GlassOrb
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.ui.graphics.graphicsLayer
 import pk.lrc.ems.data.Api
 import pk.lrc.ems.data.HomeInfo
 import pk.lrc.ems.data.RecentLeave
@@ -91,7 +96,15 @@ import pk.lrc.ems.ui.components.GradientButton
 import pk.lrc.ems.ui.components.IconBadge
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.SectionTitle
+import pk.lrc.ems.ui.components.clayPage
+import pk.lrc.ems.ui.components.ClayButton
+import pk.lrc.ems.ui.components.ClayBubbles
+import pk.lrc.ems.ui.components.ClayIconButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -166,63 +179,53 @@ fun HomeScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 30.dp)) {
-        // ---------- header + banners ----------
+    Box(Modifier.fillMaxSize().clayPage()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 130.dp)) {
+        // ---------- clay header + greeting + banners ----------
         item {
-            Box(Modifier.fillMaxWidth()) {
-                Box(
+            Column(Modifier.statusBarsPadding()) {
+                // floating clay top bar
+                Row(
                     Modifier
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 10.dp)
                         .fillMaxWidth()
-                        .height(if (user != null) 300.dp else 285.dp)
-                        .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
-                        .background(Ems.HeroBrush)
+                        .clay(Ems.Card, 30.dp, depth = 12.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 18.dp).size(240.dp).border(40.dp, Color(0x10FFFFFF), CircleShape))
-                    Box(Modifier.align(Alignment.BottomStart).padding(start = 30.dp, bottom = 60.dp).size(90.dp).border(1.dp, Color(0x1FFFFFFF), CircleShape))
-                }
-                Column(Modifier.statusBarsPadding().padding(horizontal = 18.dp).padding(top = 10.dp)) {
-                    // top row
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painterResource(R.drawable.lrc_logo), null,
-                            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(3.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("LRC EMS", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                            Text("LINK ROAD COMPANY", color = Color(0xFFA9C2EE), fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
-                        }
-                        IconButton(onClick = { refreshKey++ }) { Icon(Icons.Rounded.Refresh, "Refresh", tint = Color.White) }
-                        if (user != null) {
-                            Box(Modifier.clip(RoundedCornerShape(14.dp)).clickable { app.open(Screen.Profile) }) { Avatar(user.initials, size = 42.dp, fontSize = 15) }
-                        } else {
-                            Row(
-                                Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White)
-                                    .clickable { app.open(Screen.Login) }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.Login, null, tint = Ems.Blue, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Login", color = Ems.Navy2, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                            }
-                        }
+                    Box(Modifier.size(46.dp).clay(Color.White, 16.dp, depth = 6.dp).padding(4.dp)) {
+                        Image(painterResource(R.drawable.lrc_logo), null, Modifier.fillMaxSize())
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Text(today.uppercase(), color = Color(0xFFA9C6FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("LRC EMS", color = Ems.Ink, style = MaterialTheme.typography.titleLarge)
+                        Text("LINK ROAD COMPANY", color = Ems.Muted, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+                    }
+                    ClayIconButton(Icons.Rounded.Refresh, "Refresh", { refreshKey++ }, tint = Ems.Blue, size = 42.dp)
+                    Spacer(Modifier.width(10.dp))
                     if (user != null) {
-                        Text("$greeting, ${user.firstName}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        Pill(if (user.superAdmin) "Super Admin · Full access" else "${user.role} · ${user.permissions.size} sections", Ems.Mint, Color(0x264FE0A8))
-                    } else {
-                        Text("Assalam-o-Alaikum", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Check vehicle status and employee leaves.", color = Color(0xFFC4D6FF), fontSize = 13.sp)
+                        Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { app.open(Screen.Profile) }) {
+                            Avatar(user.initials, size = 42.dp, fontSize = 15)
+                        }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    BannerSlider(placement = "home", refreshKey = refreshKey)
                 }
+
+                // greeting
+                Column(Modifier.padding(horizontal = 22.dp).padding(top = 22.dp, bottom = 4.dp)) {
+                    Text(today.uppercase(), color = Ems.Muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    if (user != null) {
+                        Text("$greeting, ${user.firstName}", color = Ems.Ink, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(8.dp))
+                        Pill(if (user.superAdmin) "Super Admin · Full access" else "${user.role} · ${user.permissions.size} sections", Ems.Violet, Ems.VioletSoft)
+                    } else {
+                        Text("Assalam-o-Alaikum!", color = Ems.Ink, style = MaterialTheme.typography.headlineLarge)
+                        Text("Check vehicle status and employee leaves.", color = Ems.Muted, fontSize = 14.sp)
+                    }
+                }
+
+                // smooth clay banner carousel
+                BannerSlider(placement = "home", refreshKey = refreshKey, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -232,8 +235,12 @@ fun HomeScreen() {
                 SectionTitle(if (user == null) "Quick actions" else "Your sections") {
                     if (user != null) Text("${actions.size}", color = Ems.Muted, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.height(12.dp))
-                actions.chunked(3).forEach { row ->
+                Spacer(Modifier.height(14.dp))
+                // the two main actions as big lit hero tiles
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 14.dp)) {
+                    actions.take(2).forEachIndexed { i, a -> HeroAction(a, if (i == 0) Ems.HeroBrush else Ems.NightBrush, Modifier.weight(1f)) }
+                }
+                actions.drop(2).chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                         row.forEach { a -> ActionTile(a, Modifier.weight(1f)) }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -270,8 +277,7 @@ fun HomeScreen() {
 
         // ---------- staff login / signed in ----------
         item {
-            if (user == null) StaffLoginCard(Modifier.padding(horizontal = 16.dp).padding(top = 22.dp)) { app.open(Screen.Login) }
-            else SignedInCard(user.fullname, user.username, Modifier.padding(horizontal = 16.dp).padding(top = 22.dp)) { app.logout() }
+            if (user != null) SignedInCard(user.fullname, user.username, Modifier.padding(horizontal = 16.dp).padding(top = 22.dp)) { app.logout() }
         }
 
         item {
@@ -282,16 +288,80 @@ fun HomeScreen() {
             )
         }
     }
+
+    }
+}
+
+/** Big glowing pill FAB floating at the bottom centre, with a breathing halo. */
+@Composable
+private fun SpatialFab(text: String, icon: ImageVector, hint: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val t = rememberInfiniteTransition(label = "halo")
+    val halo by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Restart), label = "h")
+    val interaction = remember { MutableInteractionSource() }
+    Box(modifier.navigationBarsPadding().padding(bottom = 18.dp), contentAlignment = Alignment.Center) {
+        // breathing halo ring
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    val sc = 1f + 0.18f * halo
+                    scaleX = sc
+                    scaleY = 1f + 0.35f * halo
+                    alpha = (1f - halo) * 0.55f
+                }
+                .clip(RoundedCornerShape(40.dp))
+                .background(Ems.HeroBrush)
+        )
+        Row(
+            Modifier
+                .height(66.dp)
+                .clayPress(interaction)
+                .clay(Ems.Blue, 33.dp, depth = 18.dp, brush = Ems.ButtonBrush)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .padding(start = 8.dp, end = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(50.dp).clay(Color.White.copy(alpha = 0.22f), 25.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.matchParentSize().clip(CircleShape).border(1.dp, Color(0x99FFFFFF), CircleShape))
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(text, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp, letterSpacing = (-0.2).sp)
+                if (hint != null) Text(hint, color = Color(0xDDFFFFFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Large lit action tile (gradient glass) for the primary actions. */
+@Composable
+private fun HeroAction(a: Action, brush: Brush, modifier: Modifier = Modifier) {
+    ClayBox(modifier = modifier.height(132.dp), radius = 28.dp, depth = 16.dp, brush = brush, onClick = a.onClick) {
+        GlassOrb(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(34.dp))
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Box(Modifier.size(46.dp).clay(Color.White.copy(alpha = 0.22f), 16.dp, depth = 0.dp).border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                Icon(a.icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(a.label, color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
 }
 
 @Composable
 private fun ActionTile(a: Action, modifier: Modifier = Modifier) {
     EmsCard(modifier = modifier, padding = PaddingValues(vertical = 14.dp, horizontal = 8.dp), onClick = a.onClick) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            IconBadge(a.icon, a.tint, a.soft, size = 46.dp, iconSize = 23.dp)
+            val accent = pk.lrc.ems.ui.theme.MaxiAccents[kotlin.math.abs(a.label.hashCode()) % pk.lrc.ems.ui.theme.MaxiAccents.size]
+            Box(Modifier.size(50.dp).clay(accent, 18.dp, depth = 10.dp, brush = pk.lrc.ems.ui.theme.accentBrush(accent), shadowColor = accent), contentAlignment = Alignment.Center) {
+                Icon(a.icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
             if (a.locked) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Ems.Navy2),
+                    Modifier.align(Alignment.TopEnd).size(22.dp).clay(Ems.Navy2, 11.dp, depth = 3.dp),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Lock, "Login needed", tint = Color.White, modifier = Modifier.size(11.dp)) }
             }
@@ -334,7 +404,7 @@ private fun LatestLeaves(leaves: List<RecentLeave>, time: String, modifier: Modi
                     Text("Latest leaves", style = MaterialTheme.typography.titleLarge, color = Ems.Ink)
                     Spacer(Modifier.width(8.dp))
                     Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(Ems.RedSoft).padding(horizontal = 8.dp, vertical = 3.dp),
+                        Modifier.clay(Ems.RedSoft, 50.dp, depth = 3.dp).padding(horizontal = 9.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(7.dp).alpha(dot).clip(CircleShape).background(Ems.Red))
@@ -350,13 +420,13 @@ private fun LatestLeaves(leaves: List<RecentLeave>, time: String, modifier: Modi
             Text("Loading latest leaves…", color = Ems.Muted, modifier = Modifier.padding(18.dp))
         }
         leaves.forEachIndexed { i, l ->
-            val bg by animateColorAsState(if (i == highlight) Color(0xFFF2F6FF) else Color.White, tween(500), label = "row")
+            val bg by animateColorAsState(if (i == highlight) Color(0xFFF1EEFF) else Ems.Card, tween(600), label = "row")
             Row(
-                Modifier.fillMaxWidth().background(bg).padding(horizontal = 18.dp, vertical = 11.dp),
+                Modifier.padding(horizontal = 10.dp, vertical = 4.dp).fillMaxWidth().clay(bg, 22.dp, depth = if (i == highlight) 6.dp else 0.dp).padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val initials = l.name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Ems.AvatarBrush), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clay(Ems.Peach, 15.dp, depth = 5.dp, brush = Ems.AvatarBrush), contentAlignment = Alignment.Center) {
                     Text(initials.ifBlank { "?" }, color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -385,29 +455,27 @@ private fun StaffLoginCard(modifier: Modifier = Modifier, onLogin: () -> Unit) {
     Box(
         modifier
             .fillMaxWidth()
-            .shadow(16.dp, RoundedCornerShape(24.dp), spotColor = Color(0x40102A6B))
-            .clip(RoundedCornerShape(24.dp))
-            .background(Ems.NightBrush)
+            .clay(Ems.Blue, 32.dp, depth = 16.dp, brush = Ems.NightBrush)
     ) {
-        Box(Modifier.align(Alignment.TopEnd).size(160.dp).border(30.dp, Color(0x10FFFFFF), CircleShape))
+        ClayBubbles()
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.AdminPanelSettings, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Box(Modifier.size(50.dp).clay(Color(0x33FFFFFF), 18.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.AdminPanelSettings, null, tint = Color.White, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("Staff Login", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
-                    Text("For LRC staff with a portal account", color = Color(0xFFB9CDF2), fontSize = 12.sp)
+                    Text("For LRC staff with a portal account", color = Color(0xFFE2E8FF), fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
             Text(
                 "Login to apply leave and manage vehicles, approvals, passes, employees and more - you see only the sections your account is allowed.",
-                color = Color(0xFFD5E2FA), fontSize = 13.sp, lineHeight = 19.sp,
+                color = Color(0xFFEEF1FF), fontSize = 13.sp, lineHeight = 19.sp,
             )
             Spacer(Modifier.height(16.dp))
-            GradientButton("Staff Login", onClick = onLogin, icon = Icons.AutoMirrored.Rounded.Login, modifier = Modifier.fillMaxWidth())
+            GradientButton("Staff Login", onClick = onLogin, icon = Icons.AutoMirrored.Rounded.Login, modifier = Modifier.fillMaxWidth(), brush = Brush.verticalGradient(listOf(Color(0xFFFFC09A), Color(0xFFFF8FB1))), color = Ems.Pink)
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
@@ -62,7 +63,10 @@ import pk.lrc.ems.ui.components.InfoRow
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.PlateChip
 import pk.lrc.ems.ui.components.statusStyle
+import pk.lrc.ems.ui.components.clayPage
+import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -97,7 +101,7 @@ fun VehicleSearchScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().clayPage(), contentPadding = PaddingValues(bottom = 130.dp)) {
         item {
             HeroHeader("Vehicle Search", "Check status instantly · spaces & dashes ignored", Icons.Rounded.DirectionsCar, onBack = { app.nav.back() }) {
                 HeroSearchField(
@@ -165,7 +169,7 @@ fun VehicleSearchScreen() {
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        Box(Modifier.size(9.dp).clay(color, 5.dp, depth = 2.dp))
         Spacer(Modifier.width(5.dp))
         Text(label, color = Color(0xFFC4D6FF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -196,10 +200,10 @@ private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier, onEdit: (() -
             PlateChip(v.vehicleNo ?: "", large = true, masked = v.vehicleNo == null)
             Spacer(Modifier.height(14.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(st.soft).padding(12.dp),
+                Modifier.fillMaxWidth().clay(st.soft, 20.dp, depth = 6.dp).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(st.color), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clay(st.color, 18.dp, depth = 6.dp), contentAlignment = Alignment.Center) {
                     Icon(st.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -217,11 +221,7 @@ private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier, onEdit: (() -
             }
             if (onEdit != null) {
                 Spacer(Modifier.height(10.dp))
-                androidx.compose.material3.OutlinedButton(
-                    onClick = onEdit,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("Update / Approve", fontWeight = FontWeight.Bold) }
+                ClayButton("Update / Approve", onEdit, Modifier.fillMaxWidth(), icon = Icons.Rounded.Edit)
             }
         }
     }

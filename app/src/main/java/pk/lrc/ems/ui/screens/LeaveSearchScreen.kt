@@ -57,7 +57,9 @@ import pk.lrc.ems.ui.components.HeroHeader
 import pk.lrc.ems.ui.components.HeroSearchField
 import pk.lrc.ems.ui.components.MessageBanner
 import pk.lrc.ems.ui.components.Pill
+import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
 
 @Composable
 fun LeaveSearchScreen() {
@@ -87,7 +89,7 @@ fun LeaveSearchScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().clayPage(), contentPadding = PaddingValues(bottom = 130.dp)) {
         item {
             HeroHeader("Employee Leave Search", "Leave history from the leave register", Icons.Rounded.CalendarMonth, onBack = { app.nav.back() }) {
                 HeroSearchField(
@@ -170,7 +172,7 @@ private fun ProfileCard(p: LeaveProfile, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(10.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ems.VioletSoft).padding(12.dp),
+            Modifier.fillMaxWidth().clay(Ems.VioletSoft, 20.dp, depth = 6.dp).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Schedule, null, tint = Ems.Violet, modifier = Modifier.size(20.dp))
@@ -185,7 +187,7 @@ private fun ProfileCard(p: LeaveProfile, modifier: Modifier = Modifier) {
 
 @Composable
 private fun MiniStat(label: String, value: String, tint: Color, soft: Color, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(soft).padding(12.dp)) {
+    Column(modifier.clay(soft, 20.dp, depth = 6.dp).padding(12.dp)) {
         Text(value, color = tint, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = Ems.Ink2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -208,7 +210,7 @@ private fun LeaveCard(l: LeaveRecord, latest: Boolean, modifier: Modifier = Modi
             DateBox("To", l.to.ifBlank { l.from }, Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
             Column(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(Ems.Navy2).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.clay(Ems.Navy2, 18.dp, depth = 6.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(l.days.ifBlank { "—" }, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
@@ -227,7 +229,7 @@ private fun LeaveCard(l: LeaveRecord, latest: Boolean, modifier: Modifier = Modi
 
 @Composable
 private fun DateBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF4F7FB)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+    Column(modifier.clay(Color(0xFFF4F7FB), 18.dp, depth = 6.dp).padding(horizontal = 10.dp, vertical = 7.dp)) {
         Text(label, color = Ems.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(value.ifBlank { "—" }, color = Ems.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }

@@ -82,6 +82,9 @@ import pk.lrc.ems.ui.components.SwitchRow
 import pk.lrc.ems.ui.components.Thumb
 import pk.lrc.ems.ui.components.TopBar
 import pk.lrc.ems.ui.components.statusStyle
+import pk.lrc.ems.ui.components.ClayFab
+import pk.lrc.ems.ui.components.clayPage
+import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
 
 /* ===================== list (All entries / approvals / register) ===================== */
@@ -112,7 +115,7 @@ fun VehiclesScreen(initialStatus: String) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Box(Modifier.fillMaxSize().clayPage()) {
         Column(Modifier.fillMaxSize()) {
             TopBar("Vehicles", "Exempted & 50% challan register") {
                 IconButton(onClick = { app.open(Screen.VehicleSearch) }) { Icon(Icons.Rounded.Search, "Search", tint = Color.White) }
@@ -148,13 +151,7 @@ fun VehiclesScreen(initialStatus: String) {
             }
         }
         if (app.can("vehicles_add")) {
-            ExtendedFloatingActionButton(
-                onClick = { app.open(Screen.VehicleEdit(null)) },
-                icon = { Icon(Icons.Rounded.Add, null) },
-                text = { Text("Add vehicle", fontWeight = FontWeight.Bold) },
-                containerColor = Ems.Blue, contentColor = Color.White,
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp),
-            )
+            ClayFab("Add vehicle", Icons.Rounded.Add, Modifier.align(Alignment.BottomEnd)) { app.open(Screen.VehicleEdit(null)) }
         }
     }
     deleting?.let { v ->
@@ -185,12 +182,13 @@ private fun VehicleRow(v: VehicleFull, canEdit: Boolean, onOpen: () -> Unit, onA
         if (canEdit) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onApprove, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                    Icon(if (v.approved) Icons.Rounded.Replay else Icons.Rounded.Check, null, tint = if (v.approved) Ems.Muted else Ems.Green)
-                    Text(if (v.approved) " Unapprove" else " Approve", color = if (v.approved) Ems.Ink2 else Ems.Green, fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(onClick = onOpen, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Rounded.Edit, "Edit", tint = Ems.Blue) }
-                OutlinedButton(onClick = onDelete, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Rounded.Delete, "Delete", tint = Ems.Red) }
+                ClayButton(
+                    if (v.approved) "Unapprove" else "Approve", onApprove, Modifier.weight(1f),
+                    icon = if (v.approved) Icons.Rounded.Replay else Icons.Rounded.Check,
+                    tint = if (v.approved) Ems.Ink2 else Ems.Green,
+                )
+                ClayButton("", onOpen, icon = Icons.Rounded.Edit, tint = Ems.Blue)
+                ClayButton("", onDelete, icon = Icons.Rounded.Delete, tint = Ems.Red)
             }
         }
     }
@@ -247,7 +245,7 @@ fun VehicleEditScreen(id: Int?) {
         }
     }
 
-    if (!loaded) { Column(Modifier.fillMaxSize().background(Ems.Bg)) { TopBar("Update vehicle"); LoadingBlock() }; return }
+    if (!loaded) { Column(Modifier.fillMaxSize().clayPage()) { TopBar("Update vehicle"); LoadingBlock() }; return }
 
     FormPage(
         title = if (id == null) "Add new vehicle" else "Update vehicle",
@@ -286,10 +284,7 @@ fun VehicleEditScreen(id: Int?) {
             FilePicker("Document / CNIC", document, current?.document != null) { document = it }
         }
         if (id != null && canApprove) {
-            OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Icon(Icons.Rounded.Delete, null, tint = Ems.Red)
-                Text("  Delete this vehicle", color = Ems.Red, fontWeight = FontWeight.Bold)
-            }
+            ClayButton("Delete this vehicle", { confirmDelete = true }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Delete, tint = Ems.Red)
         }
     }
     if (confirmDelete && id != null) {

@@ -55,7 +55,12 @@ import pk.lrc.ems.ui.components.Avatar
 import pk.lrc.ems.ui.components.EmsCard
 import pk.lrc.ems.ui.components.InfoRow
 import pk.lrc.ems.ui.components.Pill
+import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
+import pk.lrc.ems.ui.components.ClayBubbles
+import pk.lrc.ems.ui.components.ClayIconButton
+import pk.lrc.ems.ui.components.ClayButton
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -65,33 +70,28 @@ fun ProfileScreen() {
     val onLogout = { app.logout() }
     var confirm by remember { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize().background(Ems.Bg), contentPadding = PaddingValues(bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize().clayPage(), contentPadding = PaddingValues(bottom = 130.dp)) {
         item {
-            Box(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(190.dp)
-                        .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-                        .background(Ems.HeroBrush)
-                ) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp).size(200.dp).border(34.dp, Color(0x10FFFFFF), CircleShape))
-                }
-                androidx.compose.material3.IconButton(
-                    onClick = { app.nav.back() },
-                    modifier = Modifier.statusBarsPadding().padding(8.dp),
-                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
-                Column(
-                    Modifier.statusBarsPadding().padding(top = 70.dp).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.clip(RoundedCornerShape(30.dp)).background(Color.White).padding(5.dp)) {
+            Box(
+                Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .clay(Ems.Blue, 36.dp, depth = 16.dp, brush = Ems.HeroBrush)
+            ) {
+                ClayBubbles()
+                Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth()) {
+                        ClayIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", { app.nav.back() }, tint = Ems.Blue, size = 42.dp)
+                    }
+                    Box(Modifier.clay(Color.White, 34.dp, depth = 12.dp).padding(6.dp)) {
                         Avatar(user.initials, size = 92.dp, fontSize = 30)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(user.fullname, style = MaterialTheme.typography.headlineSmall, color = Ems.Ink)
-                    Text("@${user.username}", color = Ems.Muted)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Text(user.fullname, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text("@${user.username}", color = Color(0xFFE2E8FF))
+                    Spacer(Modifier.height(10.dp))
                     if (user.superAdmin) Pill("Super Admin · Full access", Ems.Violet, Ems.VioletSoft, Icons.Rounded.Verified)
                     else Pill(user.role, Ems.Blue, Ems.BlueSoft, Icons.Rounded.Verified)
                 }
@@ -99,7 +99,7 @@ fun ProfileScreen() {
         }
 
         item {
-            EmsCard(Modifier.padding(horizontal = 16.dp).padding(top = 22.dp).fillMaxWidth()) {
+            EmsCard(Modifier.padding(horizontal = 16.dp).padding(top = 24.dp).fillMaxWidth()) {
                 Text("Account", style = MaterialTheme.typography.titleMedium, color = Ems.Ink)
                 Spacer(Modifier.height(6.dp))
                 InfoRow("Username", user.username, Icons.Rounded.AlternateEmail)
@@ -136,15 +136,11 @@ fun ProfileScreen() {
         }
 
         item {
-            Button(
-                onClick = { confirm = true },
-                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 20.dp).fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ems.RedSoft, contentColor = Ems.Red),
-            ) {
-                Icon(Icons.Rounded.PowerSettingsNew, null)
-                Text("  Logout", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
+            ClayButton(
+                "Logout", { confirm = true },
+                Modifier.padding(horizontal = 16.dp).padding(top = 22.dp).fillMaxWidth(),
+                icon = Icons.Rounded.PowerSettingsNew, tint = Ems.Red, color = Ems.RedSoft,
+            )
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.Center) {
@@ -160,7 +156,8 @@ fun ProfileScreen() {
             text = { Text("You will need your username and password to sign in again.") },
             confirmButton = { TextButton(onClick = { confirm = false; onLogout() }) { Text("Logout", color = Ems.Red, fontWeight = FontWeight.Bold) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-            containerColor = Color.White,
+            containerColor = Ems.Card,
+            shape = RoundedCornerShape(32.dp),
         )
     }
 }

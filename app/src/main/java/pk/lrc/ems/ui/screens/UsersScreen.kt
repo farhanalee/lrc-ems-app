@@ -73,6 +73,9 @@ import pk.lrc.ems.ui.components.NoAccess
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.SwitchRow
 import pk.lrc.ems.ui.components.TopBar
+import pk.lrc.ems.ui.components.ClayFab
+import pk.lrc.ems.ui.components.clayPage
+import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
 
 /** Users list is kept here so the edit screen can reuse it without another request. */
@@ -94,7 +97,7 @@ fun UsersScreen() {
         try { val d = Api.users(); lastUsers = d; data = d } catch (e: Exception) { error = e.message }
     }
 
-    Box(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Box(Modifier.fillMaxSize().clayPage()) {
         Column(Modifier.fillMaxSize()) {
             TopBar("Users & permissions", data?.let { "${it.users.size} users" } ?: "")
             val d = data
@@ -110,13 +113,7 @@ fun UsersScreen() {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { app.open(Screen.UserEdit(null)) },
-            icon = { Icon(Icons.Rounded.PersonAdd, null) },
-            text = { Text("New user", fontWeight = FontWeight.Bold) },
-            containerColor = Ems.Blue, contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp),
-        )
+        ClayFab("New user", Icons.Rounded.PersonAdd, Modifier.align(Alignment.BottomEnd)) { app.open(Screen.UserEdit(null)) }
     }
 }
 
@@ -174,7 +171,7 @@ fun UserEditScreen(id: Int?) {
             initialized = true
         }
     }
-    if (d == null || !initialized) { Column(Modifier.fillMaxSize().background(Ems.Bg)) { TopBar("User"); if (error != null) ErrorState(error ?: "") else LoadingBlock() }; return }
+    if (d == null || !initialized) { Column(Modifier.fillMaxSize().clayPage()) { TopBar("User"); if (error != null) ErrorState(error ?: "") else LoadingBlock() }; return }
 
     val fixed = existing?.fixed == true
     val isMe = existing?.isMe == true
@@ -250,14 +247,12 @@ fun UserEditScreen(id: Int?) {
         }
         if (existing != null && !fixed && !isMe) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = {
+                ClayButton(if (existing.active) "Disable" else "Enable", onClick = {
                     scope.launch {
                         try { app.showMessage(Api.setUserStatus(existing.id, !existing.active)); lastUsers = null; app.nav.back() } catch (e: Exception) { error = e.message }
                     }
-                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text(if (existing.active) "Disable" else "Enable", fontWeight = FontWeight.Bold) }
-                OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Rounded.Delete, null, tint = Ems.Red); Text(" Delete", color = Ems.Red, fontWeight = FontWeight.Bold)
-                }
+                }, modifier = Modifier.weight(1f), tint = Ems.Amber)
+                ClayButton("Delete", { confirmDelete = true }, Modifier.weight(1f), icon = Icons.Rounded.Delete, tint = Ems.Red)
             }
         }
     }

@@ -30,3 +30,18 @@ admin and farhan (and any Super Admin) see everything.
 3. Play Store: Build > Generate Signed App Bundle (make your own keystore).
 
 Server address: `app/build.gradle.kts` -> `BASE_URL`.
+
+## Design: Spatial
+- Glass panels floating in depth: frosted translucent fill, light rim on the edge, soft coloured depth shadow.
+- Scene background: airy gradient, glowing light orbs and a faint perspective floor grid.
+- Lit gradient surfaces (hero, buttons, action icons) glow in their own colour; floating glass orbs as decoration.
+- Action focused Home: two big hero action tiles (Vehicle Search, Leave Search) + section grid.
+- Bottom menu bar (5 slots, `ui/components/BottomBar.kt`): Home · Vehicles · [centre FAB] · Leaves · Profile.
+  Centre FAB (raised, glowing, breathing halo): Login when signed out; "+" when signed in, which opens a
+  Quick create panel (Apply Leave, Add Vehicle, New Pass, Add Employee, Add User, New Banner - by permission).
+  The Login button is no longer in the top bar.
+- Bold heavy sans headings (Black weight, tight letter spacing).
+- Design code: `ui/theme/Clay.kt` (`Modifier.clay`, `clayInset`, `clayPress`, `ClayBox` - names kept) and
+  colours / type in `ui/theme/Theme.kt`.
+- Banner slider (`ui/components/BannerSlider.kt`): endless loop, eased 0.9 s slide, side banners peek and scale,
+  photo parallax, pauses while swiping.

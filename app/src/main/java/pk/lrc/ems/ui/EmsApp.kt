@@ -53,6 +53,8 @@ import pk.lrc.ems.ui.screens.VehicleEditScreen
 import pk.lrc.ems.ui.screens.VehicleSearchScreen
 import pk.lrc.ems.ui.screens.VehiclesScreen
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.components.SpatialBottomBar
+import pk.lrc.ems.ui.components.isTabScreen
 
 /**
  * Root of the app.
@@ -145,11 +147,13 @@ fun EmsApp() {
                     }
                 }
             }
+            // 5-slot bottom menu with centre FAB (Login / Quick create)
+            if (isTabScreen(nav.current)) SpatialBottomBar()
             SnackbarHost(
                 snackbar,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).padding(bottom = if (isTabScreen(nav.current)) 96.dp else 0.dp),
             ) { data ->
-                Snackbar(containerColor = Ems.Navy2, contentColor = Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Snackbar(containerColor = Ems.Navy2, contentColor = Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)) {
                     Text(data.visuals.message)
                 }
             }

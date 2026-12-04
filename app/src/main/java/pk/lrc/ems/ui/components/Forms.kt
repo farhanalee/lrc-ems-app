@@ -4,11 +4,15 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,17 +45,13 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -67,11 +68,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import pk.lrc.ems.ui.app
+import pk.lrc.ems.ui.theme.ClayBox
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
+import pk.lrc.ems.ui.theme.clayInset
+import pk.lrc.ems.ui.theme.clayPress
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -80,33 +86,64 @@ import java.util.Locale
 
 /* ---------------- screen frame ---------------- */
 
-/** Blue top bar with back button, used by every inner screen. */
+/** Floating clay header slab with a clay back button, used by every inner screen. */
 @Composable
 fun TopBar(title: String, subtitle: String = "", actions: @Composable RowScope.() -> Unit = {}) {
     val app = app()
     Box(
         Modifier
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp)
+            .padding(top = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
-            .background(Ems.HeroBrush)
+            .clay(Ems.Blue, 30.dp, depth = 14.dp, brush = Ems.HeroBrush)
     ) {
+        ClayBubbles()
         Row(
-            Modifier.statusBarsPadding().padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 14.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { app.nav.back() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
-            }
+            ClayIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", { app.nav.back() }, tint = Ems.Blue, size = 42.dp)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFC4D6FF), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFE2E8FF), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             actions()
         }
     }
 }
 
-/** Scrollable form page: top bar + card content + optional bottom button. */
+/** Spatial scene: airy gradient, glowing light orbs and a faint perspective floor grid. */
+fun Modifier.clayPage(): Modifier = this
+    .background(Ems.BgBrush)
+    .drawBehind {
+        val w = size.width
+        val h = size.height
+        fun orb(c: Color, cx: Float, cy: Float, r: Float) =
+            drawCircle(Brush.radialGradient(listOf(c, c.copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = r), r, androidx.compose.ui.geometry.Offset(cx, cy))
+        orb(Color(0x598B3DFF), w * 0.95f, h * 0.06f, w * 0.75f)
+        orb(Color(0x4D00B8D9), -w * 0.1f, h * 0.42f, w * 0.7f)
+        orb(Color(0x47FF3D8B), w * 1.0f, h * 0.78f, w * 0.7f)
+        orb(Color(0x384F5BFF), w * 0.25f, h * 1.02f, w * 0.65f)
+        // perspective floor grid (bottom 30%) gives a sense of depth
+        val horizon = h * 0.70f
+        val vp = androidx.compose.ui.geometry.Offset(w / 2f, horizon)
+        val line = Color(0x0F262B6B)
+        val sw = 1.dp.toPx()
+        for (i in -8..8) {
+            drawLine(line, vp, androidx.compose.ui.geometry.Offset(w / 2f + i * w * 0.22f, h), strokeWidth = sw)
+        }
+        var k = 1f
+        while (true) {
+            val y = horizon + (h - horizon) * (k * k) / 64f
+            if (y > h) break
+            drawLine(line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(w, y), strokeWidth = sw)
+            k += 1f
+        }
+    }
+
+/** Scrollable form page: top bar + clay cards + floating clay bottom button. */
 @Composable
 fun FormPage(
     title: String,
@@ -114,25 +151,32 @@ fun FormPage(
     bottom: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Ems.Bg).imePadding()) {
+    Column(Modifier.fillMaxSize().clayPage().imePadding()) {
         TopBar(title, subtitle)
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             content = content,
         )
         if (bottom != null) {
-            Box(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(16.dp)) { bottom() }
+            Box(
+                Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .clay(Ems.Card, 30.dp, depth = 14.dp)
+                    .padding(12.dp)
+            ) { bottom() }
         }
     }
 }
 
 @Composable
 fun NoAccess(title: String) {
-    Column(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Column(Modifier.fillMaxSize().clayPage()) {
         TopBar(title)
         EmptyState(Icons.Rounded.Lock, "No access", "Your account does not have permission for this section. Ask the administrator on the EMS portal.")
     }
@@ -140,30 +184,43 @@ fun NoAccess(title: String) {
 
 /* ---------------- form controls ---------------- */
 
+/** Clay toggle: an inset track with a puffy clay knob. */
 @Composable
-fun SwitchRow(title: String, subtitle: String, checked: Boolean, enabled: Boolean = true, color: Color = Ems.Green, onChange: (Boolean) -> Unit) {
-    Row(
+fun ClayToggle(checked: Boolean, color: Color, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val offset by animateDpAsState(if (checked) 24.dp else 0.dp, spring(dampingRatio = 0.55f, stiffness = 500f), label = "knob")
+    val track by animateColorAsState(if (checked) color else Color(0xFFDCDFF5), label = "track")
+    Box(
         Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (checked) color.copy(alpha = 0.08f) else Color(0xFFF6F8FC))
-            .border(1.dp, if (checked) color.copy(alpha = 0.35f) else Ems.Line, RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .size(width = 58.dp, height = 34.dp)
+            .clayInset(track, 17.dp, depth = 5.dp)
+            .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null) { onChange(!checked) }
+            .padding(4.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, color = Ems.Ink)
-            if (subtitle.isNotBlank()) Text(subtitle, color = Ems.Muted, fontSize = 12.sp)
-        }
-        Switch(
-            checked = checked, onCheckedChange = onChange, enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = color, checkedThumbColor = Color.White),
-        )
+        Box(Modifier.offset(x = offset).size(26.dp).clay(Color.White, 13.dp, depth = 5.dp))
     }
 }
 
-/** Read-only field that opens something on tap. */
+@Composable
+fun SwitchRow(title: String, subtitle: String, checked: Boolean, enabled: Boolean = true, color: Color = Ems.Green, onChange: (Boolean) -> Unit) {
+    val bg by animateColorAsState(if (checked) lighten(color) else Ems.Card, label = "row")
+    ClayBox(Modifier.fillMaxWidth(), color = bg, radius = 22.dp, depth = 8.dp, onClick = if (enabled) ({ onChange(!checked) }) else null) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = Ems.Ink)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Ems.Muted, fontSize = 12.sp)
+            }
+            ClayToggle(checked, color, enabled, onChange)
+        }
+    }
+}
+
+private fun lighten(c: Color): Color = Color(
+    red = c.red + (1f - c.red) * 0.86f,
+    green = c.green + (1f - c.green) * 0.86f,
+    blue = c.blue + (1f - c.blue) * 0.86f,
+)
+
+/** Read-only clay field that opens something on tap. */
 @Composable
 fun TapField(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier, trailing: ImageVector? = null, onClick: () -> Unit) {
     val trailingSlot: (@Composable () -> Unit)? = if (trailing != null) {
@@ -171,7 +228,7 @@ fun TapField(label: String, value: String, icon: ImageVector, modifier: Modifier
     } else null
     Box(modifier) {
         EmsTextField(value = value, onValueChange = {}, label = label, leading = icon, enabled = false, trailing = trailingSlot)
-        Box(Modifier.matchParentSize().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick))
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick))
     }
 }
 
@@ -180,9 +237,14 @@ fun DropdownField(label: String, value: String, options: List<String>, icon: Ima
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         TapField(label, if (value.isBlank()) "" else display(value), icon, Modifier.fillMaxWidth(), trailing = Icons.Rounded.ArrowDropDown) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Ems.Card,
+        ) {
             options.forEach { o ->
-                DropdownMenuItem(text = { Text(display(o)) }, onClick = { onSelect(o); open = false })
+                DropdownMenuItem(text = { Text(display(o), fontWeight = if (o == value) FontWeight.Bold else FontWeight.Normal) }, onClick = { onSelect(o); open = false })
             }
         }
     }
@@ -203,11 +265,13 @@ fun DateField(label: String, value: String, modifier: Modifier = Modifier, icon:
         )
         DatePickerDialog(
             onDismissRequest = { open = false },
+            shape = RoundedCornerShape(32.dp),
+            colors = DatePickerDefaults.colors(containerColor = Ems.Card),
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }
                     open = false
-                }) { Text("OK") }
+                }) { Text("OK", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 Row {
@@ -215,38 +279,40 @@ fun DateField(label: String, value: String, modifier: Modifier = Modifier, icon:
                     TextButton(onClick = { open = false }) { Text("Cancel") }
                 }
             },
-        ) { DatePicker(state = state) }
+        ) {
+            DatePicker(
+                state = state,
+                colors = DatePickerDefaults.colors(containerColor = Ems.Card, selectedDayContainerColor = Ems.Blue, todayDateBorderColor = Ems.Blue),
+            )
+        }
     }
 }
 
-/** Photo picker box (gallery / camera roll) with preview of the picked photo or the current one. */
+/** Photo picker well (gallery) with preview of the picked photo or the current one. */
 @Composable
 fun PhotoPicker(label: String, picked: Uri?, currentUrl: String?, modifier: Modifier = Modifier, required: Boolean = false, onPick: (Uri) -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) onPick(uri) }
-    val shape = RoundedCornerShape(16.dp)
     Column(modifier) {
         Text(label + if (required) " *" else "", fontWeight = FontWeight.Bold, color = Ems.Ink2, fontSize = 13.sp)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(shape)
-                .background(Color(0xFFF4F7FC))
-                .border(BorderStroke(1.5.dp, if (picked != null) Ems.Green else Color(0xFFC6D3E8)), shape)
+                .clayInset(if (picked != null) Color(0xFFE3F6EE) else Color(0xFFE6E9F7), 26.dp, depth = 9.dp)
                 .clickable { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             contentAlignment = Alignment.Center,
         ) {
             val model: Any? = picked ?: currentUrl
             if (model != null) {
-                AsyncImage(model = model, contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                Box(
-                    Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(Color(0xCC0A1630)).padding(horizontal = 10.dp, vertical = 5.dp)
-                ) { Text(if (picked != null) "New photo ✓" else "Tap to change", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                AsyncImage(model = model, contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().padding(8.dp).clip(RoundedCornerShape(20.dp)))
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    Pill(if (picked != null) "New photo ✓" else "Tap to change", if (picked != null) Ems.Green else Ems.Blue, Color.White)
+                }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    IconBadge(Icons.Rounded.CameraAlt, Ems.Blue, Ems.BlueSoft)
-                    Spacer(Modifier.height(8.dp))
+                    IconBadge(Icons.Rounded.CameraAlt, Ems.Blue, Ems.Card, size = 56.dp, iconSize = 26.dp)
+                    Spacer(Modifier.height(10.dp))
                     Text("Tap to choose photo", fontWeight = FontWeight.Bold, color = Ems.Ink2)
                     Text("JPG / PNG", color = Ems.Muted, fontSize = 11.sp)
                 }
@@ -259,49 +325,49 @@ fun PhotoPicker(label: String, picked: Uri?, currentUrl: String?, modifier: Modi
 @Composable
 fun FilePicker(label: String, picked: Uri?, hasCurrent: Boolean, modifier: Modifier = Modifier, onPick: (Uri) -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) onPick(uri) }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFFF6F8FC))
-            .border(1.5.dp, if (picked != null) Ems.Green else Color(0xFFC6D3E8), RoundedCornerShape(14.dp))
-            .clickable { launcher.launch("*/*") }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBadge(if (picked != null) Icons.Rounded.CheckCircle else Icons.Rounded.AttachFile, if (picked != null) Ems.Green else Ems.Blue, if (picked != null) Ems.GreenSoft else Ems.BlueSoft, size = 40.dp, iconSize = 20.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, fontWeight = FontWeight.Bold, color = Ems.Ink)
-            Text(
-                when {
-                    picked != null -> "New file selected"
-                    hasCurrent -> "A document is already uploaded · tap to replace"
-                    else -> "Image or PDF · max 5 MB"
-                },
-                color = Ems.Muted, fontSize = 12.sp,
+    ClayBox(modifier.fillMaxWidth(), color = if (picked != null) Color(0xFFE9F8F1) else Ems.Card, radius = 22.dp, depth = 8.dp, onClick = { launcher.launch("*/*") }) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(
+                if (picked != null) Icons.Rounded.CheckCircle else Icons.Rounded.AttachFile,
+                if (picked != null) Ems.Green else Ems.Blue, if (picked != null) Ems.GreenSoft else Ems.BlueSoft, size = 42.dp, iconSize = 20.dp,
             )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, fontWeight = FontWeight.Bold, color = Ems.Ink)
+                Text(
+                    when {
+                        picked != null -> "New file selected"
+                        hasCurrent -> "A document is already uploaded · tap to replace"
+                        else -> "Image or PDF · max 5 MB"
+                    },
+                    color = Ems.Muted, fontSize = 12.sp,
+                )
+            }
         }
     }
 }
 
 /* ---------------- lists ---------------- */
 
+/** Row of squishy clay chips. */
 @Composable
 fun FilterChips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         options.forEach { (key, label) ->
-            FilterChip(
-                selected = key == selected,
-                onClick = { onSelect(key) },
-                label = { Text(label, fontWeight = FontWeight.Bold) },
-                shape = RoundedCornerShape(50),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Ems.Navy2,
-                    selectedLabelColor = Color.White,
-                    containerColor = Color.White,
-                ),
-            )
+            val on = key == selected
+            val interaction = remember { MutableInteractionSource() }
+            Box(
+                Modifier
+                    .clayPress(interaction)
+                    .clay(if (on) Ems.Blue else Ems.Card, 50.dp, depth = if (on) 8.dp else 6.dp, brush = if (on) Ems.ButtonBrush else null)
+                    .clickable(interactionSource = interaction, indication = null) { onSelect(key) }
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
+            ) {
+                Text(label, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = if (on) Color.White else Ems.Ink2)
+            }
         }
     }
 }
@@ -314,20 +380,42 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Delete", dange
         text = { Text(text) },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = if (danger) Ems.Red else Ems.Blue, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        containerColor = Color.White,
+        containerColor = Ems.Card,
+        shape = RoundedCornerShape(32.dp),
     )
 }
 
-/** Small round thumbnail with fallback icon. */
+/** Clay thumbnail with fallback icon. */
 @Composable
-fun Thumb(url: String?, icon: ImageVector, size: androidx.compose.ui.unit.Dp = 52.dp) {
+fun Thumb(url: String?, icon: ImageVector, size: Dp = 52.dp) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(Color(0xFFE9EFF8)),
+        Modifier.size(size).clay(Ems.BlueSoft, size * 0.32f, depth = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else Icon(icon, null, tint = Color(0xFF9AACC8), modifier = Modifier.size(size * 0.45f))
+        else Icon(icon, null, tint = Ems.Blue, modifier = Modifier.size(size * 0.45f))
     }
 }
 
-val ListPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp)
+/** Floating clay action button (used instead of the Material FAB). */
+@Composable
+fun ClayFab(text: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier
+            .navigationBarsPadding()
+            .padding(18.dp)
+            .height(58.dp)
+            .clayPress(interaction)
+            .clay(Ems.Blue, 29.dp, depth = 16.dp, brush = Ems.ButtonBrush)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Color.White)
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+    }
+}
+
+val ListPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 120.dp)

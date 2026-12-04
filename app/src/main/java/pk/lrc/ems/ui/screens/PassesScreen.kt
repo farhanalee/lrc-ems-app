@@ -93,7 +93,11 @@ import pk.lrc.ems.ui.components.NoAccess
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.PlateChip
 import pk.lrc.ems.ui.components.TopBar
+import pk.lrc.ems.ui.components.ClayFab
+import pk.lrc.ems.ui.components.clayPage
+import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.theme.clay
 import java.time.LocalDate
 
 /* ===================== list ===================== */
@@ -113,7 +117,7 @@ fun PassesScreen() {
         try { passes = Api.passes(query.trim()) } catch (e: Exception) { error = e.message }
     }
 
-    Box(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Box(Modifier.fillMaxSize().clayPage()) {
         Column(Modifier.fillMaxSize()) {
             TopBar("Vehicle passes", "Local resident QR passes") {
                 if (app.can("vehicle_pass_monitor")) IconButton(onClick = { app.open(Screen.Scans) }) { Icon(Icons.Rounded.QrCodeScanner, "Scans", tint = Color.White) }
@@ -144,13 +148,7 @@ fun PassesScreen() {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { app.open(Screen.PassEdit(null)) },
-            icon = { Icon(Icons.Rounded.Add, null) },
-            text = { Text("New pass", fontWeight = FontWeight.Bold) },
-            containerColor = Ems.Blue, contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp),
-        )
+        ClayFab("New pass", Icons.Rounded.Add, Modifier.align(Alignment.BottomEnd)) { app.open(Screen.PassEdit(null)) }
     }
 }
 
@@ -170,7 +168,7 @@ fun PassViewScreen(id: Int) {
         try { pass = Api.pass(id) } catch (e: Exception) { error = e.message }
     }
 
-    Column(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Column(Modifier.fillMaxSize().clayPage()) {
         TopBar("Vehicle pass #$id")
         val p = pass
         when {
@@ -187,20 +185,17 @@ fun PassViewScreen(id: Int) {
                     InfoRow("QR scans", p.scans.toString(), Icons.Rounded.QrCodeScanner)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
+                    ClayButton(
+                        "Share",
                         onClick = {
                             val text = "LRC Vehicle Pass\nVehicle: ${p.vehicleNo}\nHolder: ${p.holderName}\nIssued: ${p.issueDate}\nVerify: ${p.verifyUrl}"
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share pass"))
                         },
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                    ) { Icon(Icons.Rounded.Share, null); Text("  Share", fontWeight = FontWeight.Bold) }
-                    OutlinedButton(onClick = { app.open(Screen.PassEdit(p.id)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Rounded.Edit, null); Text("  Edit", fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier.weight(1f), icon = Icons.Rounded.Share,
+                    )
+                    ClayButton("Edit", { app.open(Screen.PassEdit(p.id)) }, Modifier.weight(1f), icon = Icons.Rounded.Edit)
                 }
-                OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Rounded.Delete, null, tint = Ems.Red); Text("  Delete pass", color = Ems.Red, fontWeight = FontWeight.Bold)
-                }
+                ClayButton("Delete pass", { confirm = true }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Delete, tint = Ems.Red)
                 Text("Print the card from the web portal: Vehicle Section → Pass Records → Reprint.", color = Ems.Muted, fontSize = 12.sp)
             }
         }
@@ -222,14 +217,12 @@ private fun PassCard(p: VehiclePass) {
         Modifier
             .fillMaxWidth()
             .aspectRatio(85.6f / 54f)
-            .shadow(18.dp, shape, spotColor = Color(0x66003E7F))
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF005BAA), Color(0xFF003E7F))))
+            .clay(Color(0xFF005BAA), 26.dp, depth = 16.dp, brush = Brush.linearGradient(listOf(Color(0xFF2F7FD6), Color(0xFF005BAA), Color(0xFF003E7F))))
             .padding(16.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.lrc_logo), null, Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(3.dp))
+                Image(painterResource(R.drawable.lrc_logo), null, Modifier.size(40.dp).clay(Color.White, 26.dp, depth = 6.dp).padding(3.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("VEHICLE PASS", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
@@ -245,7 +238,7 @@ private fun PassCard(p: VehiclePass) {
                     CardItem("ISSUE DATE", p.issueDate)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(88.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(5.dp)) {
+                    Box(Modifier.size(88.dp).clay(Color.White, 14.dp, depth = 6.dp).padding(5.dp)) {
                         AsyncImage(model = p.qrImage, contentDescription = "QR", modifier = Modifier.fillMaxSize())
                     }
                     Text("SCAN TO VERIFY", color = Color.White, fontSize = 8.sp, modifier = Modifier.padding(top = 4.dp))
@@ -311,7 +304,7 @@ fun PassEditScreen(id: Int?) {
         }
     }
 
-    if (!loaded) { Column(Modifier.fillMaxSize().background(Ems.Bg)) { TopBar("Vehicle pass"); LoadingBlock() }; return }
+    if (!loaded) { Column(Modifier.fillMaxSize().clayPage()) { TopBar("Vehicle pass"); LoadingBlock() }; return }
 
     FormPage(
         title = if (id == null) "New vehicle pass" else "Edit pass #$id",
@@ -355,7 +348,7 @@ fun ScansScreen() {
         try { report = Api.scans(date) } catch (e: Exception) { error = e.message }
     }
 
-    Column(Modifier.fillMaxSize().background(Ems.Bg)) {
+    Column(Modifier.fillMaxSize().clayPage()) {
         TopBar("Pass scan monitor", if (date.isBlank()) "Latest scan of each pass" else "All scans on ${prettyDate(date)}")
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             DateField("Choose day", date, Modifier.weight(1f), clearable = true) { date = it }

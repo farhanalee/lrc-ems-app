@@ -14,30 +14,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object Ems {
-    val Navy = Color(0xFF0A1630)
-    val Navy2 = Color(0xFF10224A)
-    val Blue = Color(0xFF1D5BD8)
-    val Blue2 = Color(0xFF3B7BFF)
-    val BlueSoft = Color(0xFFE8F0FF)
-    val Green = Color(0xFF0F9F6E)
-    val GreenSoft = Color(0xFFE3F6EE)
-    val Amber = Color(0xFFC27803)
-    val AmberSoft = Color(0xFFFFF4DC)
-    val Violet = Color(0xFF6D4CE0)
-    val VioletSoft = Color(0xFFEFEAFF)
-    val Red = Color(0xFFD92D4B)
-    val RedSoft = Color(0xFFFDE8EC)
-    val Ink = Color(0xFF0F172A)
-    val Ink2 = Color(0xFF334155)
-    val Muted = Color(0xFF64748B)
-    val Line = Color(0xFFE4E9F2)
-    val Bg = Color(0xFFF3F6FB)
-    val Mint = Color(0xFF4FE0A8)
+    // ---- Spatial palette: deep ink text, vivid lit accents, airy glass ----
+    val Navy = Color(0xFF0E1236)
+    val Navy2 = Color(0xFF262B6B)
+    val Blue = Color(0xFF4F5BFF)
+    val Blue2 = Color(0xFF7C86FF)
+    val BlueSoft = Color(0xFFE4E7FF)
+    val Green = Color(0xFF00A86F)
+    val GreenSoft = Color(0xFFD9F7EA)
+    val Amber = Color(0xFFF07A00)
+    val AmberSoft = Color(0xFFFFEBD6)
+    val Violet = Color(0xFF8B3DFF)
+    val VioletSoft = Color(0xFFEEE3FF)
+    val Red = Color(0xFFF0306F)
+    val RedSoft = Color(0xFFFFE0EA)
+    val Peach = Color(0xFFFF9A6B)
+    val Pink = Color(0xFFFF3D8B)
+    val Yellow = Color(0xFFFFC233)
+    val Teal = Color(0xFF00B8D9)
+    val Lime = Color(0xFF7EE0B4)
+    val Ink = Color(0xFF0E1236)
+    val Ink2 = Color(0xFF2E3466)
+    val Muted = Color(0xFF5E6590)
+    val Line = Color(0x33262B6B)
+    val Bg = Color(0xFFEEEFFF)
+    val Card = Color(0xFFFFFFFF)
+    val Mint = Color(0xFF7EE0B4)
 
-    val HeroBrush = Brush.linearGradient(listOf(Color(0xFF0D2257), Color(0xFF133A8A), Color(0xFF1D5BD8)))
-    val NightBrush = Brush.verticalGradient(listOf(Color(0xFF08132B), Color(0xFF0F2B6B), Color(0xFF1747B3)))
-    val ButtonBrush = Brush.horizontalGradient(listOf(Blue2, Blue))
-    val AvatarBrush = Brush.linearGradient(listOf(Blue2, Green))
+    val HeroBrush = Brush.linearGradient(listOf(Color(0xFF4F5BFF), Color(0xFF8B3DFF), Color(0xFFFF3D8B)))
+    val NightBrush = Brush.linearGradient(listOf(Color(0xFF1B1F5E), Color(0xFF5B2DD6), Color(0xFFB531C9)))
+    val ButtonBrush = Brush.linearGradient(listOf(Color(0xFF5B67FF), Color(0xFF8B3DFF), Color(0xFFE0399A)))
+    val AvatarBrush = Brush.linearGradient(listOf(Color(0xFFFFB36B), Color(0xFFFF5D8F), Color(0xFF8B3DFF)))
+    val BgBrush = Brush.verticalGradient(listOf(Color(0xFFF4F2FF), Color(0xFFE7ECFF), Color(0xFFF7E9FF)))
 }
 
 private val AppColors = lightColorScheme(
@@ -51,21 +59,21 @@ private val AppColors = lightColorScheme(
     tertiary = Ems.Violet,
     background = Ems.Bg,
     onBackground = Ems.Ink,
-    surface = Color.White,
+    surface = Ems.Card,
     onSurface = Ems.Ink,
-    surfaceVariant = Color(0xFFF8FAFD),
+    surfaceVariant = Color(0xFFF2F3FF),
     onSurfaceVariant = Ems.Muted,
-    outline = Color(0xFFD8E0EC),
+    outline = Ems.Muted,
     outlineVariant = Ems.Line,
     error = Ems.Red,
 )
 
 private val AppTypography = Typography(
-    headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp, lineHeight = 36.sp),
-    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp, lineHeight = 30.sp),
-    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp),
-    titleLarge = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp),
-    titleMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+    headlineLarge = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.2).sp, lineHeight = 38.sp),
+    headlineMedium = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.8).sp, lineHeight = 32.sp),
+    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp, lineHeight = 26.sp),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp, lineHeight = 24.sp),
+    titleMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 20.sp),
     titleSmall = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp),
     bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
@@ -77,10 +85,10 @@ private val AppTypography = Typography(
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(34.dp),
 )
 
 @Composable
