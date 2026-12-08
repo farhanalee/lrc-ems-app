@@ -43,23 +43,33 @@ jobs:
       - name: Make Gradle Executable
         run: chmod +x ./gradlew
 
-      # Fixed signing key (secret EMS_KEYSTORE_B64) - needed so updates install over the old app.
+      # Fixed signing key: keystore/lrc-ems.jks.enc (encrypted) + secret EMS_KEYSTORE_PASSWORD.
+      # Needed so a new APK installs as an update over the old app.
       - name: Prepare signing key
         env:
-          KEYSTORE_B64: ${{ secrets.EMS_KEYSTORE_B64 }}
+          EMS_KEYSTORE_PASSWORD: ${{ secrets.EMS_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/lrc-ems.jks"
-            echo "EMS_KEYSTORE_FILE=$RUNNER_TEMP/lrc-ems.jks" >> $GITHUB_ENV
-            echo "Signing key ready."
-          else
-            echo "::warning::Secret EMS_KEYSTORE_B64 is missing - APK is signed with a temporary key and will NOT install as an update."
+          if [ -z "$EMS_KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Secret EMS_KEYSTORE_PASSWORD is missing - APK is signed with a temporary key and will NOT install as an update."
+            exit 0
           fi
+          PW=$(printf '%s' "$EMS_KEYSTORE_PASSWORD" | tr -d ' \r\n\t')
+          echo "::add-mask::$PW"
+          echo "Password length: ${#PW} characters (expected 24)"
+          if ! PW="$PW" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in keystore/lrc-ems.jks.enc -out "$RUNNER_TEMP/lrc-ems.jks" -pass env:PW 2>/dev/null; then
+            echo "::error::EMS_KEYSTORE_PASSWORD is wrong. Open EMS_KEYSTORE_PASSWORD.txt, Ctrl+A, Ctrl+C and paste it again into the secret."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/lrc-ems.jks" -storepass "$PW" > /dev/null 2>&1; then
+            echo "::error::Keystore could not be opened with EMS_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          echo "EMS_KEYSTORE_FILE=$RUNNER_TEMP/lrc-ems.jks" >> $GITHUB_ENV
+          echo "EMS_KEYSTORE_PASSWORD_CLEAN=$PW" >> $GITHUB_ENV
+          echo "Signing key ready."
 
       - name: Build APK
-        env:
-          EMS_KEYSTORE_PASSWORD: ${{ secrets.EMS_KEYSTORE_PASSWORD }}
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: EMS_KEYSTORE_PASSWORD="$EMS_KEYSTORE_PASSWORD_CLEAN" ./gradlew :app:assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
