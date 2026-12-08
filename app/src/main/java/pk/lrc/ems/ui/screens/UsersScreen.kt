@@ -77,6 +77,7 @@ import pk.lrc.ems.ui.components.ClayFab
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.LocalRefresh
 
 /** Users list is kept here so the edit screen can reuse it without another request. */
 private var lastUsers: UsersData? = null
@@ -92,7 +93,7 @@ fun UsersScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(reload) {
+    LaunchedEffect(reload, LocalRefresh.current) {
         error = null
         try { val d = Api.users(); lastUsers = d; data = d } catch (e: Exception) { error = e.message }
     }

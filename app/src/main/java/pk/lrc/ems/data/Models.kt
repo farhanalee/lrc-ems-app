@@ -181,6 +181,7 @@ val PermissionLabels = linkedMapOf(
     "leaves" to "Leave Records",
     "users" to "Users & Permissions",
     "app_banners" to "App Banners",
+    "app_notify" to "App Notifications",
 )
 
 val DefaultLeaveTypes = listOf(
@@ -354,3 +355,29 @@ data class RecentLeave(
 }
 
 data class HomeInfo(val user: User, val stats: VehicleStats?, val activeEmployees: Int?, val inactiveEmployees: Int?, val portalUrl: String)
+
+
+/* ---------------- app updates + notification feed ---------------- */
+
+data class AppRelease(
+    val versionCode: Int,
+    val versionName: String,
+    val notes: String,
+    val apkUrl: String,
+    val size: Long,
+) {
+    companion object {
+        fun fromJson(o: JSONObject?): AppRelease? {
+            if (o == null) return null
+            val url = o.str("apk_url")
+            if (url.isBlank()) return null
+            return AppRelease(o.optInt("version_code"), o.str("version_name"), o.str("notes"), url, o.optLong("size"))
+        }
+    }
+}
+
+data class FeedLeave(val key: String, val name: String, val designation: String, val from: String, val to: String, val days: String, val reason: String)
+data class FeedVehicle(val id: Int, val vehicleNo: String, val statusText: String)
+/** A notification written in the portal (App Notifications page). */
+data class FeedMessage(val id: Int, val title: String, val body: String, val open: String, val link: String)
+data class NotifyFeed(val leaves: List<FeedLeave>, val vehicles: List<FeedVehicle>?, val messages: List<FeedMessage>, val app: AppRelease?)

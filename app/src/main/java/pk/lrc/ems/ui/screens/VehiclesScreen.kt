@@ -86,6 +86,7 @@ import pk.lrc.ems.ui.components.ClayFab
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.LocalRefresh
 
 /* ===================== list (All entries / approvals / register) ===================== */
 
@@ -103,7 +104,7 @@ fun VehiclesScreen(initialStatus: String) {
     var reload by remember { mutableIntStateOf(0) }
     var deleting by remember { mutableStateOf<VehicleFull?>(null) }
 
-    LaunchedEffect(status, query, reload) {
+    LaunchedEffect(status, query, reload, LocalRefresh.current) {
         if (query.isNotBlank()) delay(300)
         error = null
         try { data = Api.vehicleList(status, query.trim()) } catch (e: Exception) { error = e.message }

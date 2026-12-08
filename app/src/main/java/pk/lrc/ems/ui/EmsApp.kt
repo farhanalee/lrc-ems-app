@@ -30,6 +30,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import pk.lrc.ems.ui.components.LaunchRequest
+import pk.lrc.ems.ui.components.UpdateDialog
+import pk.lrc.ems.ui.components.UpdateCenter
+import pk.lrc.ems.data.EventChecker
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import pk.lrc.ems.data.Api
 import pk.lrc.ems.data.SessionStore
 import pk.lrc.ems.data.User
@@ -77,6 +89,7 @@ fun EmsApp() {
     nav.onRemoved = { screen -> holder.removeState(screen.key) }
 
     fun signOut(message: String?) {
+        EventChecker.resetVehicles(context)
         Api.token = null
         store.clear()
         user = null
@@ -103,6 +116,23 @@ fun EmsApp() {
 
     BackHandler(enabled = nav.stack.size > 1) { nav.back() }
 
+    // new app version? (checked every time the app opens)
+    LaunchedEffect(Unit) { UpdateCenter.check(manual = false) }
+
+    // a notification was tapped
+    val open = LaunchRequest.open
+    LaunchedEffect(open, user?.username) {
+        when (open) {
+            "vehicles" -> {
+                nav.home()
+                if (user?.can("vehicles_view") == true) nav.open(Screen.Vehicles(), user)
+            }
+            "leaves", "home" -> nav.home()
+            "update" -> UpdateCenter.check(manual = true)
+        }
+        if (open != null) LaunchRequest.open = null
+    }
+
     CompositionLocalProvider(LocalApp provides state) {
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -114,12 +144,14 @@ fun EmsApp() {
                 label = "nav",
             ) { screen ->
                 holder.SaveableStateProvider(screen.key) {
+                  RefreshWrapper(enabled = isRefreshable(screen)) {
                     when (screen) {
                         Screen.Home -> HomeScreen()
                         Screen.Login -> LoginScreen(
                             lastUsername = store.lastUsername,
                             onLoggedIn = { token, u ->
                                 Api.token = token
+                                EventChecker.resetVehicles(context)
                                 store.save(token, u)
                                 store.lastUsername = u.username
                                 user = u
@@ -145,8 +177,10 @@ fun EmsApp() {
                         Screen.Banners -> BannersScreen()
                         is Screen.BannerEdit -> BannerEditScreen(screen.id)
                     }
+                  }
                 }
             }
+            if (UpdateCenter.show) UpdateDialog()
             // 5-slot bottom menu with centre FAB (Login / Quick create)
             if (isTabScreen(nav.current)) SpatialBottomBar()
             SnackbarHost(
@@ -158,5 +192,41 @@ fun EmsApp() {
                 }
             }
         }
+    }
+}
+
+
+/** Swipe down to refresh: bumps [LocalRefresh] so the screen reloads its data. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshWrapper(enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) { content(); return }
+    var tick by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            tick++
+            scope.launch {
+                delay(900)
+                refreshing = false
+            }
+        },
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state,
+                isRefreshing = refreshing,
+                containerColor = Ems.Card,
+                color = Ems.Violet,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+            )
+        },
+    ) {
+        CompositionLocalProvider(LocalRefresh provides tick) { content() }
     }
 }

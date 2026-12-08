@@ -88,5 +88,16 @@ class AppState(val nav: Navigator, val user: User?, val showMessage: (String) ->
 
 val LocalApp = compositionLocalOf<AppState> { error("AppState not provided") }
 
+/** Goes up by one each time the user swipes down to refresh; screens add it to their load keys. */
+val LocalRefresh = compositionLocalOf { 0 }
+
+/** Screens that support swipe-down refresh (lists and details, not typing forms). */
+fun isRefreshable(s: Screen): Boolean = when (s) {
+    Screen.Home, Screen.VehicleSearch, Screen.LeaveSearch, Screen.Profile, Screen.Passes, Screen.Scans,
+    Screen.Employees, Screen.Users, Screen.Banners -> true
+    is Screen.Vehicles, is Screen.PassView, is Screen.EmployeeView -> true
+    else -> false
+}
+
 @Composable
 fun app(): AppState = LocalApp.current

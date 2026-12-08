@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -39,9 +40,14 @@ private val RimBrush = Brush.linearGradient(
     listOf(Color(0xF2FFFFFF), Color(0x40FFFFFF), Color(0x1AFFFFFF), Color(0x80FFFFFF)),
 )
 private val RimDark = Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x14FFFFFF), Color(0x40FFFFFF)))
+/** Dark mode rim: a cooler, dimmer edge light. */
+private val RimNight = Brush.linearGradient(
+    listOf(Color(0x66B7BCFF), Color(0x1AFFFFFF), Color(0x0AFFFFFF), Color(0x40B7BCFF)),
+)
 
 /** Glossy sheen on the top half of a panel. */
 private val Sheen = Brush.verticalGradient(0f to Color(0x59FFFFFF), 0.45f to Color(0x0DFFFFFF), 1f to Color(0x00FFFFFF))
+private val SheenNight = Brush.verticalGradient(0f to Color(0x1FFFFFFF), 0.45f to Color(0x05FFFFFF), 1f to Color(0x00FFFFFF))
 
 private fun isGlass(color: Color, hasBrush: Boolean) = !hasBrush && color.luminance() > 0.72f
 
@@ -58,40 +64,58 @@ fun Modifier.clay(
 ): Modifier {
     val flat = depth.value <= 0f
     val shape = RoundedCornerShape(radius)
-    val glass = isGlass(color, brush != null)
+    val dark = ThemeMode.dark
+    val lightInput = isGlass(color, brush != null)
+    // in dark mode every light panel colour becomes deep glass, keeping a hint of its tint
+    val glass = lightInput || (dark && brush == null && color == Ems.Card)
+    val base = if (dark && lightInput) lerp(Ems.Card, color, 0.10f) else color
     val glow = shadowColor ?: when {
-        glass -> Color(0xFF3B2DB8)
+        glass -> if (dark) Color(0xFF000000) else Color(0xFF3B2DB8)
         brush != null -> Ems.Violet
         else -> color
     }
     val elevation = (depth.value * 1.4f).coerceIn(0f, 26f).dp
-    val fill = if (glass) color.copy(alpha = 0.74f) else color
+    val fill = if (glass) base.copy(alpha = if (dark) 0.80f else 0.74f) else color
+    val sheen = if (dark) SheenNight else Sheen
+    val rim = when {
+        glass -> if (dark) RimNight else RimBrush
+        else -> RimDark
+    }
     return this
         .then(
-            if (!flat) Modifier.shadow(elevation, shape, clip = false, ambientColor = glow.copy(alpha = 0.35f), spotColor = glow.copy(alpha = if (glass) 0.30f else 0.65f))
+            if (!flat) Modifier.shadow(elevation, shape, clip = false, ambientColor = glow.copy(alpha = 0.35f), spotColor = glow.copy(alpha = if (glass) (if (dark) 0.6f else 0.30f) else 0.65f))
             else Modifier,
         )
         .clip(shape)
         .then(if (brush != null) Modifier.background(brush) else Modifier.background(fill))
         .then(
             if (!flat) Modifier.drawWithContent {
-                drawRect(Sheen)
+                drawRect(sheen)
                 drawContent()
             } else Modifier,
         )
-        .then(if (!flat) Modifier.border(if (glass) 1.2.dp else 1.dp, if (glass) RimBrush else RimDark, shape) else Modifier)
+        .then(if (!flat) Modifier.border(if (glass) 1.2.dp else 1.dp, rim, shape) else Modifier)
 }
 
 /** Recessed glass well for text fields and pickers. */
 fun Modifier.clayInset(color: Color = Color.White, radius: Dp = 20.dp, depth: Dp = 8.dp): Modifier {
     val shape = RoundedCornerShape(radius)
-    val fill = if (color.luminance() > 0.72f) color.copy(alpha = 0.55f) else color
-    val inner = Brush.verticalGradient(0f to Color(0x1A1B1550), 0.25f to Color(0x00000000), 1f to Color(0x14FFFFFF))
+    val dark = ThemeMode.dark
+    val light = color.luminance() > 0.72f
+    val fill = when {
+        dark && light -> Color(0xB30A0D2B)
+        light -> color.copy(alpha = 0.55f)
+        else -> color
+    }
+    val inner = if (dark) Brush.verticalGradient(0f to Color(0x40000000), 0.25f to Color(0x00000000), 1f to Color(0x0AFFFFFF))
+    else Brush.verticalGradient(0f to Color(0x1A1B1550), 0.25f to Color(0x00000000), 1f to Color(0x14FFFFFF))
+    val edge = if (dark) Brush.verticalGradient(listOf(Color(0x66000000), Color(0x40B7BCFF)))
+    else Brush.verticalGradient(listOf(Color(0x332A2470), Color(0xE6FFFFFF)))
     return this
         .clip(shape)
         .background(fill)
         .background(inner)
-        .border(1.2.dp, Brush.verticalGradient(listOf(Color(0x332A2470), Color(0xE6FFFFFF))), shape)
+        .border(1.2.dp, edge, shape)
 }
 
 /** Press: the panel sinks back into the scene. */

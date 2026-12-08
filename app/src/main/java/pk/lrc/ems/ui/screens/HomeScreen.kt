@@ -79,6 +79,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import pk.lrc.ems.R
+import pk.lrc.ems.ui.LocalRefresh
+import pk.lrc.ems.ui.theme.ThemeMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import pk.lrc.ems.ui.theme.clayPress
 import pk.lrc.ems.ui.theme.ClayBox
 import pk.lrc.ems.ui.components.GlassOrb
@@ -125,25 +133,36 @@ fun HomeScreen() {
     var leaves by remember { mutableStateOf(cachedLeaves) }
     var leavesTime by remember { mutableStateOf("") }
 
-    // signed-in numbers
-    LaunchedEffect(user?.username, refreshKey) {
-        if (user == null) { home = null; return@LaunchedEffect }
-        try {
-            val h = Api.home()
-            cachedHome = h
-            home = h
-        } catch (e: Exception) { }
-    }
-    // latest leaves - refreshes every minute while Home is open
-    LaunchedEffect(refreshKey) {
-        while (true) {
-            try {
-                val l = Api.recentLeaves()
-                cachedLeaves = l
-                leaves = l
-                leavesTime = LocalTime.now().format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH))
-            } catch (e: Exception) { }
-            delay(60_000)
+    // ---------- auto refresh ----------
+    // Latest leaves + signed-in numbers refresh every 2 seconds while Home is on screen and the app is open
+    // (paused in the background). Banners re-check every 30 seconds.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val pulled = LocalRefresh.current
+    // swipe down: reload everything now, banners included
+    LaunchedEffect(pulled) { if (pulled > 0) refreshKey++ }
+    LaunchedEffect(user?.username, pulled) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var tick = 0
+            while (true) {
+                try {
+                    val l = Api.recentLeaves()
+                    cachedLeaves = l
+                    if (l != leaves) leaves = l
+                    leavesTime = LocalTime.now().format(DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.ENGLISH))
+                } catch (e: Exception) { }
+                if (user != null) {
+                    try {
+                        val h = Api.home()
+                        cachedHome = h
+                        if (h != home) home = h
+                    } catch (e: Exception) { }
+                } else {
+                    home = null
+                }
+                if (tick > 0 && tick % 15 == 0) refreshKey++
+                tick++
+                delay(2_000)
+            }
         }
     }
 
@@ -157,7 +176,7 @@ fun HomeScreen() {
         add(Action(Icons.Rounded.CalendarMonth, "Leave Search", Ems.Violet, Ems.VioletSoft) { app.open(Screen.LeaveSearch) })
         add(Action(Icons.Rounded.EditCalendar, "Leave Form", Ems.Green, Ems.GreenSoft, locked = user == null) { app.open(Screen.LeaveForm) })
         if (user != null) {
-            if (app.can("vehicles_view")) add(Action(Icons.Rounded.DirectionsCar, "All Vehicles", Ems.Navy2, Color(0xFFE7EBF5)) { app.open(Screen.Vehicles("all")) })
+            if (app.can("vehicles_view")) add(Action(Icons.Rounded.DirectionsCar, "All Vehicles", Ems.Ink2, Color(0xFFE7EBF5)) { app.open(Screen.Vehicles("all")) })
             if (app.can("vehicles_add")) add(Action(Icons.Rounded.AddCircle, "Add Vehicle", Ems.Green, Ems.GreenSoft) { app.open(Screen.VehicleEdit(null)) })
             if (app.can("vehicles_edit") && app.can("vehicles_view")) add(Action(Icons.Rounded.FactCheck, "Approvals", Ems.Amber, Ems.AmberSoft) { app.open(Screen.Vehicles("pending")) })
             if (app.can("vehicle_pass")) {
@@ -166,7 +185,7 @@ fun HomeScreen() {
             }
             if (app.can("vehicle_pass_monitor")) add(Action(Icons.Rounded.QrCodeScanner, "Scan Monitor", Ems.Red, Ems.RedSoft) { app.open(Screen.Scans) })
             if (app.can("employees")) {
-                add(Action(Icons.Rounded.Groups, "Employees", Ems.Navy2, Color(0xFFE7EBF5)) { app.open(Screen.Employees) })
+                add(Action(Icons.Rounded.Groups, "Employees", Ems.Ink2, Color(0xFFE7EBF5)) { app.open(Screen.Employees) })
                 add(Action(Icons.Rounded.PersonAdd, "Add Employee", Ems.Green, Ems.GreenSoft) { app.open(Screen.EmployeeAdd) })
             }
             if (app.can("users")) add(Action(Icons.Rounded.AdminPanelSettings, "Users", Ems.Violet, Ems.VioletSoft) { app.open(Screen.Users) })
@@ -202,7 +221,18 @@ fun HomeScreen() {
                         Text("LRC EMS", color = Ems.Ink, style = MaterialTheme.typography.titleLarge)
                         Text("LINK ROAD COMPANY", color = Ems.Muted, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                     }
-                    ClayIconButton(Icons.Rounded.Refresh, "Refresh", { refreshKey++ }, tint = Ems.Blue, size = 42.dp)
+                    // light / dark mode switch (refresh is automatic now)
+                    val dark = ThemeMode.dark
+                    val spin by animateFloatAsState(if (dark) 360f else 0f, tween(500), label = "spin")
+                    Box(Modifier.graphicsLayer { rotationZ = spin }) {
+                        ClayIconButton(
+                            if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            if (dark) "Light mode" else "Dark mode",
+                            { ThemeMode.dark = !ThemeMode.dark },
+                            tint = if (dark) Ems.Yellow else Ems.Violet,
+                            size = 42.dp,
+                        )
+                    }
                     Spacer(Modifier.width(10.dp))
                     if (user != null) {
                         Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { app.open(Screen.Profile) }) {
@@ -264,7 +294,7 @@ fun HomeScreen() {
                             StatChip(Icons.Rounded.Badge, "Passes", s.passes, Ems.Blue, Ems.BlueSoft) { if (app.can("vehicle_pass")) app.open(Screen.Passes) }
                             StatChip(Icons.Rounded.QrCodeScanner, "Scans today", s.scansToday, Ems.Red, Ems.RedSoft) { if (app.can("vehicle_pass_monitor")) app.open(Screen.Scans) }
                         }
-                        h.activeEmployees?.let { StatChip(Icons.Rounded.Groups, "Active staff", it, Ems.Navy2, Color(0xFFE7EBF5)) { app.open(Screen.Employees) } }
+                        h.activeEmployees?.let { StatChip(Icons.Rounded.Groups, "Active staff", it, Ems.Ink2, Color(0xFFE7EBF5)) { app.open(Screen.Employees) } }
                     }
                 }
             }

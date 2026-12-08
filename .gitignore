@@ -1,0 +1,5 @@
+
+# signing keys never go in git
+*.jks
+*.keystore
+GitHub-Secrets*.txt

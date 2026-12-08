@@ -4,6 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
@@ -13,42 +17,73 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Light / dark mode switch (saved on the phone by EmsApp). Reading it inside composition re-themes the app. */
+object ThemeMode {
+    var dark by mutableStateOf(false)
+}
+
+private inline fun dl(light: Long, dark: Long): Color = Color(if (ThemeMode.dark) dark else light)
+
 object Ems {
-    // ---- Spatial palette: deep ink text, vivid lit accents, airy glass ----
-    val Navy = Color(0xFF0E1236)
-    val Navy2 = Color(0xFF262B6B)
-    val Blue = Color(0xFF4F5BFF)
-    val Blue2 = Color(0xFF7C86FF)
-    val BlueSoft = Color(0xFFE4E7FF)
-    val Green = Color(0xFF00A86F)
-    val GreenSoft = Color(0xFFD9F7EA)
-    val Amber = Color(0xFFF07A00)
-    val AmberSoft = Color(0xFFFFEBD6)
-    val Violet = Color(0xFF8B3DFF)
-    val VioletSoft = Color(0xFFEEE3FF)
-    val Red = Color(0xFFF0306F)
-    val RedSoft = Color(0xFFFFE0EA)
+    // ---- Spatial palette: light = airy glass, dark = deep space glass ----
+    val Navy: Color get() = dl(0xFF0E1236, 0xFF0B0E2A)
+    val Navy2: Color get() = dl(0xFF262B6B, 0xFF2B3277)
+    val Blue: Color get() = dl(0xFF4F5BFF, 0xFF7C86FF)
+    val Blue2: Color get() = dl(0xFF7C86FF, 0xFF9DA5FF)
+    val BlueSoft: Color get() = dl(0xFFE4E7FF, 0xFF262E6E)
+    val Green: Color get() = dl(0xFF00A86F, 0xFF2BD99A)
+    val GreenSoft: Color get() = dl(0xFFD9F7EA, 0xFF113F35)
+    val Amber: Color get() = dl(0xFFF07A00, 0xFFFFA23D)
+    val AmberSoft: Color get() = dl(0xFFFFEBD6, 0xFF45301A)
+    val Violet: Color get() = dl(0xFF8B3DFF, 0xFFB085FF)
+    val VioletSoft: Color get() = dl(0xFFEEE3FF, 0xFF35246A)
+    val Red: Color get() = dl(0xFFF0306F, 0xFFFF6B9A)
+    val RedSoft: Color get() = dl(0xFFFFE0EA, 0xFF4A1D35)
     val Peach = Color(0xFFFF9A6B)
     val Pink = Color(0xFFFF3D8B)
     val Yellow = Color(0xFFFFC233)
     val Teal = Color(0xFF00B8D9)
     val Lime = Color(0xFF7EE0B4)
-    val Ink = Color(0xFF0E1236)
-    val Ink2 = Color(0xFF2E3466)
-    val Muted = Color(0xFF5E6590)
-    val Line = Color(0x33262B6B)
-    val Bg = Color(0xFFEEEFFF)
-    val Card = Color(0xFFFFFFFF)
+    val Ink: Color get() = dl(0xFF0E1236, 0xFFEEF0FF)
+    val Ink2: Color get() = dl(0xFF2E3466, 0xFFC9CDF5)
+    val Muted: Color get() = dl(0xFF5E6590, 0xFF9CA2D0)
+    val Line: Color get() = dl(0x33262B6B, 0x33FFFFFF)
+    val Bg: Color get() = dl(0xFFEEEFFF, 0xFF0D1030)
+    /** Panel colour: white glass in light mode, deep navy glass in dark mode. */
+    val Card: Color get() = dl(0xFFFFFFFF, 0xFF1B2052)
     val Mint = Color(0xFF7EE0B4)
 
     val HeroBrush = Brush.linearGradient(listOf(Color(0xFF4F5BFF), Color(0xFF8B3DFF), Color(0xFFFF3D8B)))
     val NightBrush = Brush.linearGradient(listOf(Color(0xFF1B1F5E), Color(0xFF5B2DD6), Color(0xFFB531C9)))
     val ButtonBrush = Brush.linearGradient(listOf(Color(0xFF5B67FF), Color(0xFF8B3DFF), Color(0xFFE0399A)))
     val AvatarBrush = Brush.linearGradient(listOf(Color(0xFFFFB36B), Color(0xFFFF5D8F), Color(0xFF8B3DFF)))
-    val BgBrush = Brush.verticalGradient(listOf(Color(0xFFF4F2FF), Color(0xFFE7ECFF), Color(0xFFF7E9FF)))
+    private val BgLight = Brush.verticalGradient(listOf(Color(0xFFF4F2FF), Color(0xFFE7ECFF), Color(0xFFF7E9FF)))
+    private val BgDark = Brush.verticalGradient(listOf(Color(0xFF090B24), Color(0xFF111641), Color(0xFF1C1240)))
+    val BgBrush: Brush get() = if (ThemeMode.dark) BgDark else BgLight
 }
 
-private val AppColors = lightColorScheme(
+private fun appColors() = if (ThemeMode.dark) darkColorScheme(
+    primary = Ems.Blue,
+    onPrimary = Color.White,
+    primaryContainer = Ems.BlueSoft,
+    onPrimaryContainer = Ems.Ink,
+    secondary = Ems.Green,
+    onSecondary = Color.White,
+    secondaryContainer = Ems.GreenSoft,
+    tertiary = Ems.Violet,
+    background = Ems.Bg,
+    onBackground = Ems.Ink,
+    surface = Ems.Card,
+    onSurface = Ems.Ink,
+    surfaceVariant = Color(0xFF232A60),
+    onSurfaceVariant = Ems.Muted,
+    surfaceContainer = Ems.Card,
+    surfaceContainerHigh = Color(0xFF222861),
+    surfaceContainerHighest = Color(0xFF29306B),
+    outline = Ems.Muted,
+    outlineVariant = Ems.Line,
+    error = Ems.Red,
+) else lightColorScheme(
     primary = Ems.Blue,
     onPrimary = Color.White,
     primaryContainer = Ems.BlueSoft,
@@ -93,5 +128,5 @@ private val AppShapes = Shapes(
 
 @Composable
 fun EmsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = AppColors, typography = AppTypography, shapes = AppShapes, content = content)
+    MaterialTheme(colorScheme = appColors(), typography = AppTypography, shapes = AppShapes, content = content)
 }

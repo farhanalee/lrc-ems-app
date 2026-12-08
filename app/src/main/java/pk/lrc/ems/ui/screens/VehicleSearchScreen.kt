@@ -49,6 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import pk.lrc.ems.ui.components.ImageViewer
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.delay
 import pk.lrc.ems.data.Api
 import pk.lrc.ems.data.ResidentPass
@@ -66,6 +71,7 @@ import pk.lrc.ems.ui.components.statusStyle
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.LocalRefresh
 import pk.lrc.ems.ui.theme.clay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -83,7 +89,7 @@ fun VehicleSearchScreen() {
     var retry by remember { mutableStateOf(0) }
 
     val key = query.replace(Regex("[\\s-]+"), "")
-    LaunchedEffect(key, retry) {
+    LaunchedEffect(key, retry, LocalRefresh.current) {
         error = null
         if (key.length < 2) {
             result = null
@@ -179,16 +185,33 @@ private fun LegendDot(color: Color, label: String) {
 private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     val st = statusStyle(v.status, v.statusText)
     EmsCard(modifier = modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
-        // photo / placeholder
+        // photo: shown in full (no cropping) at its own shape; tap to open full screen with zoom
+        var ratio by remember(v.image) { mutableStateOf<Float?>(null) }
+        var viewer by remember { mutableStateOf(false) }
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 8f)
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFEEF3FB), Color(0xFFE1E9F6)))),
+                .aspectRatio(if (v.image != null) (ratio ?: 1.5f).coerceIn(0.75f, 2.2f) else 2f)
+                .background(if (pk.lrc.ems.ui.theme.ThemeMode.dark) Color(0xFF0E1236) else Color(0xFFEDEFFA)),
             contentAlignment = Alignment.Center,
         ) {
             if (v.image != null) {
-                AsyncImage(model = v.image, contentDescription = "Vehicle photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(
+                    model = v.image,
+                    contentDescription = "Vehicle photo",
+                    contentScale = ContentScale.Fit,
+                    onSuccess = { st ->
+                        val d = st.result.drawable
+                        if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0) ratio = d.intrinsicWidth.toFloat() / d.intrinsicHeight
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { viewer = true },
+                )
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(10.dp).size(34.dp).clip(CircleShape).background(Color(0x990E1236)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.ZoomOutMap, "Full screen", tint = Color.White, modifier = Modifier.size(18.dp)) }
             } else {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = Color(0xFFA9B8D0), modifier = Modifier.size(56.dp))
             }
@@ -196,6 +219,7 @@ private fun VehicleCard(v: Vehicle, modifier: Modifier = Modifier, onEdit: (() -
                 Pill(st.label, st.color, st.soft, st.icon)
             }
         }
+        if (viewer && v.image != null) ImageViewer(v.image, v.vehicleNo ?: "Vehicle photo") { viewer = false }
         Column(Modifier.padding(16.dp)) {
             PlateChip(v.vehicleNo ?: "", large = true, masked = v.vehicleNo == null)
             Spacer(Modifier.height(14.dp))

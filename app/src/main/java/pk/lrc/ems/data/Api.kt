@@ -117,6 +117,50 @@ object Api {
         return json.optInt("interval", 4).coerceIn(3, 15) to list
     }
 
+    /** Latest published app version (null when none uploaded yet). */
+    suspend fun appVersion(): AppRelease? = AppRelease.fromJson(call("api/app_version.php").optJSONObject("app"))
+
+    /** New leaves / vehicles / app version for notifications. */
+    suspend fun notifyFeed(): NotifyFeed {
+        val json = call("api/notify.php")
+        return NotifyFeed(
+            json.optJSONArray("leaves").mapObjects {
+                FeedLeave(it.str("key"), it.str("name"), it.str("designation"), it.str("from"), it.str("to"), it.str("days"), it.str("reason"))
+            },
+            if (json.isNull("vehicles")) null else json.optJSONArray("vehicles").mapObjects {
+                FeedVehicle(it.optInt("id"), it.str("vehicle_no"), it.str("status_text"))
+            },
+            json.optJSONArray("messages").mapObjects {
+                FeedMessage(it.optInt("id"), it.str("title"), it.str("body"), it.str("open"), it.str("link"))
+            },
+            AppRelease.fromJson(json.optJSONObject("app")),
+        )
+    }
+
+    /** Plain download (APK updates). */
+    fun downloadTo(url: String, target: java.io.File, onProgress: (Float) -> Unit) {
+        val req = Request.Builder().url(url).build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw ApiException("Download failed (${r.code})")
+            val body = r.body ?: throw ApiException("Download failed")
+            val total = body.contentLength()
+            target.parentFile?.mkdirs()
+            body.byteStream().use { input ->
+                target.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        if (total > 0) onProgress(done.toFloat() / total)
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun recentLeaves(): List<RecentLeave> =
         call("api/leaves_recent.php", mapOf("limit" to "5")).optJSONArray("leaves").mapObjects { RecentLeave.fromJson(it) }
 

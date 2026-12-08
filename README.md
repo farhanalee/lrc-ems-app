@@ -31,6 +31,43 @@ admin and farhan (and any Super Admin) see everything.
 
 Server address: `app/build.gradle.kts` -> `BASE_URL`.
 
+## Notifications and in-app updates
+- Notifications: "New leave" (everyone) and "New vehicle added" (users with vehicle view permission), plus
+  "Update available". The app checks the portal (`api/notify.php`) every 20 s while open and about every
+  15 minutes in the background (WorkManager - Android's minimum; the phone may delay it to save battery).
+  Code: `data/Notifications.kt`. Android 13+ asks the user to allow notifications on first start.
+- Announcements: portal -> Administration -> App Notifications. Write a title + message, choose Everyone or
+  staff only and what opens on tap (Home, vehicle list or a web link), Send. Phones show it like the other
+  notifications (same timing). Permission: "App Notifications" (`app_notify`).
+- Updates: every push to GitHub builds the APK, gives it a higher version (GitHub run number) and uploads it
+  to the portal (`api/app_release.php`). When the app opens it asks `api/app_version.php`; if a newer version
+  exists it shows "New version available - Update now" (download + Android installer). Profile has
+  "Check for update". Code: `data/Updater.kt`, `ui/components/UpdateDialog.kt`.
+- GitHub secrets needed (repo Settings -> Secrets and variables -> Actions):
+  `EMS_KEYSTORE_B64`, `EMS_KEYSTORE_PASSWORD` (fixed signing key - without it updates cannot install over the
+  old app) and `EMS_RELEASE_KEY` (same value as `includes/app-release-config.php` on the portal).
+
+## Employees: CNIC / mobile format, official PDF
+- Add employee form: CNIC shows as 45303-3913611-7 and mobile as 0304-5466951 while typing (dashes are added
+  automatically, `ui/components/Formats.kt`). CNIC is saved with dashes; the mobile is saved as 11 digits
+  (the database column `Phonenumber` is 11 characters) and always shown with the dash in the app and PDF.
+- Employee detail: the record no longer shows the Status (0/1) line or salary. "Preview & download PDF" builds
+  the official "Employee Record Form" (same layout as the portal print page: header, photo, details,
+  education, signatures, confidential footer) - preview with zoom, Download (Downloads/LRC EMS), Share, Open.
+  Code: `data/EmployeePdf.kt`.
+
+## Swipe down to refresh
+- Lists and details (Home, Vehicle / Leave search, Vehicles, Passes, Scans, Employees, Users, Banners, Profile,
+  pass and employee details) reload when pulled down. Typing forms are not affected.
+
+## Light / dark mode and auto refresh
+- Home top bar: moon / sun button switches dark and light mode. The choice is saved on the phone; on first
+  start the app follows the phone's own setting (`ThemeMode` in `ui/theme/Theme.kt`).
+- Home refreshes by itself every 2 seconds (latest leaves + signed-in numbers), banners every 30 seconds.
+  Polling pauses while the app is in the background.
+- Vehicle Search: the vehicle photo is shown in full (no cropping) at its own shape; tap it for a full-screen
+  viewer with pinch zoom.
+
 ## Design: Spatial
 - Glass panels floating in depth: frosted translucent fill, light rim on the edge, soft coloured depth shadow.
 - Scene background: airy gradient, glowing light orbs and a faint perspective floor grid.

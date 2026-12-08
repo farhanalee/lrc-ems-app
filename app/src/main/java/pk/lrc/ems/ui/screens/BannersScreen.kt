@@ -82,6 +82,7 @@ import pk.lrc.ems.ui.components.TopBar
 import pk.lrc.ems.ui.components.ClayFab
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.LocalRefresh
 import pk.lrc.ems.ui.theme.clay
 
 private val placements = listOf("home" to "Home screen", "leave" to "Leave form", "all" to "Both")
@@ -98,7 +99,7 @@ fun BannersScreen() {
     var reload by remember { mutableIntStateOf(0) }
     var deleting by remember { mutableStateOf<BannerAdmin?>(null) }
 
-    LaunchedEffect(reload) {
+    LaunchedEffect(reload, LocalRefresh.current) {
         error = null
         try { val (i, list) = Api.allBanners(); interval = i; banners = list; lastBanners = list } catch (e: Exception) { error = e.message }
     }

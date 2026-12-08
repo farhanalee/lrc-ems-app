@@ -98,6 +98,23 @@ import pk.lrc.ems.ui.components.ClayFab
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.components.ClayIconButton
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.layout.statusBarsPadding
+import pk.lrc.ems.ui.theme.clay
+import pk.lrc.ems.ui.LocalRefresh
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import pk.lrc.ems.ui.components.CnicMask
+import pk.lrc.ems.ui.components.MobileMask
+import pk.lrc.ems.ui.components.digitsOnly
+import pk.lrc.ems.ui.components.formatCnic
+import pk.lrc.ems.ui.components.formatMobile
 
 /* ===================== list ===================== */
 
@@ -111,7 +128,7 @@ fun EmployeesScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(query, status, reload) {
+    LaunchedEffect(query, status, reload, LocalRefresh.current) {
         if (query.isNotBlank()) delay(300)
         error = null
         try { data = Api.employees(query.trim(), status) } catch (e: Exception) { error = e.message }
@@ -164,9 +181,12 @@ fun EmployeeViewScreen(id: Int) {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(id, reload) {
-        try { data = Api.employee(id) } catch (e: Exception) { error = e.message }
+    var showPdf by remember { mutableStateOf(false) }
+
+    LaunchedEffect(id, reload, LocalRefresh.current) {
+        try { data = Api.employee(id); error = null } catch (e: Exception) { error = e.message }
     }
+    data?.let { if (showPdf) EmployeePdfPreview(it) { showPdf = false } }
 
     Column(Modifier.fillMaxSize().clayPage()) {
         TopBar(data?.employee?.name ?: "Employee", data?.employee?.empId ?: "")
@@ -198,9 +218,14 @@ fun EmployeeViewScreen(id: Int) {
                         tint = if (d.employee.active) Ems.Red else Ems.Green,
                     )
                 }
+                // official record: preview + PDF download
+                GradientButton(
+                    "Preview & download PDF", onClick = { showPdf = true }, icon = Icons.Rounded.PictureAsPdf,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 EmsCard {
                     Text("Record", style = MaterialTheme.typography.titleMedium, color = Ems.Ink)
-                    d.fields.filter { it.value.isNotBlank() }.forEach { f -> InfoRow(f.label, f.value) }
+                    pk.lrc.ems.data.EmployeeRecord.rows(d).forEach { f -> InfoRow(f.label, f.value) }
                 }
                 if (d.documents.isNotEmpty()) {
                     EmsCard {
@@ -268,7 +293,8 @@ fun EmployeeAddScreen() {
             firstName.isBlank() || lastName.isBlank() -> "First and last name are required."
             password.length < 4 -> "Password is required."
             gender.isBlank() -> "Select gender."
-            mobile.isBlank() -> "Mobile number is required."
+            mobile.length != 11 -> "Mobile number must be 11 digits, e.g. 0304-5466951."
+            nic.isNotEmpty() && nic.length != 13 -> "CNIC must be 13 digits, e.g. 45303-3913611-7."
             designation.isBlank() -> "Designation is required."
             passport == null || nicFront == null || nicBack == null -> "Passport photo, NIC front and NIC back are required."
             else -> null
@@ -284,8 +310,8 @@ fun EmployeeAddScreen() {
                 val msg = Api.addEmployee(
                     listOf(
                         "firstName" to firstName.trim(), "lastName" to lastName.trim(), "fatherName" to fatherName.trim(),
-                        "nicNumber" to nic.trim(), "email" to email.trim(), "password" to password, "gender" to gender,
-                        "dob" to dob, "mobileno" to mobile.trim(), "department" to department, "designation" to designation.trim(),
+                        "nicNumber" to formatCnic(nic), "email" to email.trim(), "password" to password, "gender" to gender,
+                        "dob" to dob, "mobileno" to mobile, "department" to department, "designation" to designation.trim(),
                         "joiningDate" to joining, "salary" to salary.trim(), "address" to address.trim(), "city" to city.trim(),
                         "country" to country.trim(), "ssc" to ssc.trim(), "sscPassingYear" to sscYear.trim(), "hsc" to hsc.trim(),
                         "hscPassingYear" to hscYear.trim(), "graduation" to graduation.trim(), "graduationPassingYear" to graduationYear.trim(),
@@ -318,14 +344,20 @@ fun EmployeeAddScreen() {
             Spacer(Modifier.height(10.dp))
             EmsTextField(fatherName, { fatherName = it }, "Father name", leading = Icons.Rounded.Person)
             Spacer(Modifier.height(10.dp))
-            EmsTextField(nic, { nic = it }, "CNIC number", leading = Icons.Rounded.Badge, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            EmsTextField(
+                nic, { nic = digitsOnly(it, 13) }, "CNIC number  (45303-3913611-7)", leading = Icons.Rounded.Badge,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = CnicMask,
+            )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DropdownField("Gender *", gender, listOf("Male", "Female", "Other"), Icons.Rounded.Wc, Modifier.weight(1f)) { gender = it }
                 DateField("Date of birth", dob, Modifier.weight(1f), Icons.Rounded.Cake) { dob = it }
             }
             Spacer(Modifier.height(10.dp))
-            EmsTextField(mobile, { mobile = it }, "Mobile no *", leading = Icons.Rounded.Phone, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            EmsTextField(
+                mobile, { mobile = digitsOnly(it, 11) }, "Mobile no *  (0304-5466951)", leading = Icons.Rounded.Phone,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = MobileMask,
+            )
             Spacer(Modifier.height(10.dp))
             EmsTextField(email, { email = it }, "Email", leading = Icons.Rounded.Mail, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             Spacer(Modifier.height(10.dp))
@@ -383,6 +415,112 @@ fun EmployeeAddScreen() {
             PhotoPicker("CNIC front", nicFront, null, required = true) { nicFront = it }
             Spacer(Modifier.height(12.dp))
             PhotoPicker("CNIC back", nicBack, null, required = true) { nicBack = it }
+        }
+    }
+}
+
+
+/* ===================== official PDF preview ===================== */
+
+@Composable
+private fun EmployeePdfPreview(d: EmployeeDetail, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var file by remember { mutableStateOf<java.io.File?>(null) }
+    var page by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(d) {
+        try {
+            val f = pk.lrc.ems.data.EmployeePdf.build(context, d)
+            file = f
+            page = pk.lrc.ems.data.EmployeePdf.render(f)
+        } catch (e: Exception) {
+            failed = e.message ?: "Could not create the PDF"
+        }
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        var scale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        val zoom = androidx.compose.foundation.gestures.rememberTransformableState { z, pan, _ ->
+            scale = (scale * z).coerceIn(1f, 4f)
+            offset = if (scale == 1f) androidx.compose.ui.geometry.Offset.Zero else offset + pan
+        }
+        Column(Modifier.fillMaxSize().clayPage()) {
+            Row(
+                Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .fillMaxWidth()
+                    .clay(Ems.Card, 26.dp, depth = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Employee record", style = MaterialTheme.typography.titleLarge, color = Ems.Ink)
+                    Text("Official PDF · ${d.employee.empId} · pinch to zoom", color = Ems.Muted, fontSize = 12.sp)
+                }
+                ClayIconButton(Icons.Rounded.Close, "Close", onClose, tint = Ems.Ink, size = 42.dp)
+            }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = page
+                when {
+                    failed != null -> ErrorState(failed ?: "")
+                    bmp == null -> LoadingBlock()
+                    else -> androidx.compose.foundation.Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "PDF preview",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .transformable(zoom)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y
+                            },
+                    )
+                }
+            }
+            Column(
+                Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .clay(Ems.Card, 30.dp, depth = 14.dp)
+                    .padding(12.dp),
+            ) {
+                status?.let {
+                    Text(it, color = Ems.Green, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+                }
+                GradientButton(
+                    "Download PDF", loading = busy, enabled = file != null, icon = Icons.Rounded.Download,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val f = file ?: return@GradientButton
+                        busy = true
+                        scope.launch {
+                            status = try { "Saved: " + pk.lrc.ems.data.EmployeePdf.saveToDownloads(context, f) } catch (e: Exception) { "Could not save: ${e.message}" }
+                            busy = false
+                        }
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ClayButton("Share", { file?.let { runCatching { pk.lrc.ems.data.EmployeePdf.share(context, it) } } }, Modifier.weight(1f), icon = Icons.Rounded.Share, enabled = file != null)
+                    ClayButton("Open", { file?.let { runCatching { pk.lrc.ems.data.EmployeePdf.open(context, it) } } }, Modifier.weight(1f), icon = Icons.AutoMirrored.Rounded.OpenInNew, enabled = file != null)
+                }
+            }
         }
     }
 }

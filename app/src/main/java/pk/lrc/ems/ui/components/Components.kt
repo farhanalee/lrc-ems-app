@@ -13,6 +13,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -517,6 +522,55 @@ fun MessageBanner(text: String, color: Color, background: Color, icon: ImageVect
         ) {
             Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
             Text(text, color = color, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+
+/** Full-screen photo viewer: whole image fitted to the screen, pinch to zoom, drag to move, double-tap to reset. */
+@Composable
+fun ImageViewer(url: String, title: String, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        var scale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        val state = androidx.compose.foundation.gestures.rememberTransformableState { zoom, pan, _ ->
+            scale = (scale * zoom).coerceIn(1f, 5f)
+            offset = if (scale == 1f) androidx.compose.ui.geometry.Offset.Zero else offset + pan
+        }
+        Box(Modifier.fillMaxSize().background(Color(0xF2050716))) {
+            coil.compose.AsyncImage(
+                model = url,
+                contentDescription = title,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .transformable(state)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+            )
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(Color(0x33FFFFFF))
+                        .clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
+            }
+            Text(
+                "Pinch to zoom",
+                color = Color(0x99FFFFFF), fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(18.dp),
+            )
         }
     }
 }

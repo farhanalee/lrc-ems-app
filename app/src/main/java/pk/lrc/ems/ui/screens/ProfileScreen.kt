@@ -57,6 +57,10 @@ import pk.lrc.ems.ui.components.InfoRow
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.rounded.SystemUpdate
+import pk.lrc.ems.ui.components.UpdateCenter
 import pk.lrc.ems.ui.theme.clay
 import pk.lrc.ems.ui.components.ClayBubbles
 import pk.lrc.ems.ui.components.ClayIconButton
@@ -132,6 +136,20 @@ fun ProfileScreen() {
                 Spacer(Modifier.height(6.dp))
                 InfoRow("Version", BuildConfig.VERSION_NAME, Icons.Rounded.Info)
                 InfoRow("Server", BuildConfig.BASE_URL.removePrefix("https://").trimEnd('/'), Icons.Rounded.Cloud)
+                Spacer(Modifier.height(10.dp))
+                val upScope = rememberCoroutineScope()
+                var upMsg by remember { mutableStateOf<String?>(null) }
+                ClayButton(
+                    if (UpdateCenter.checking) "Checking…" else "Check for update",
+                    {
+                        upScope.launch {
+                            val found = UpdateCenter.check(manual = true)
+                            upMsg = if (found) null else (UpdateCenter.error ?: "You have the latest version.")
+                        }
+                    },
+                    Modifier.fillMaxWidth(), icon = Icons.Rounded.SystemUpdate, enabled = !UpdateCenter.checking,
+                )
+                upMsg?.let { Text(it, color = Ems.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
             }
         }
 

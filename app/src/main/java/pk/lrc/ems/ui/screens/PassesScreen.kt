@@ -97,6 +97,7 @@ import pk.lrc.ems.ui.components.ClayFab
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.components.ClayButton
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.LocalRefresh
 import pk.lrc.ems.ui.theme.clay
 import java.time.LocalDate
 
@@ -111,7 +112,7 @@ fun PassesScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(query, reload) {
+    LaunchedEffect(query, reload, LocalRefresh.current) {
         if (query.isNotBlank()) delay(300)
         error = null
         try { passes = Api.passes(query.trim()) } catch (e: Exception) { error = e.message }
@@ -164,7 +165,7 @@ fun PassViewScreen(id: Int) {
     var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(id) {
+    LaunchedEffect(id, LocalRefresh.current) {
         try { pass = Api.pass(id) } catch (e: Exception) { error = e.message }
     }
 
@@ -342,7 +343,7 @@ fun ScansScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(date, reload) {
+    LaunchedEffect(date, reload, LocalRefresh.current) {
         error = null
         report = null
         try { report = Api.scans(date) } catch (e: Exception) { error = e.message }

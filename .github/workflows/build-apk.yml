@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -44,7 +43,22 @@ jobs:
       - name: Make Gradle Executable
         run: chmod +x ./gradlew
 
-      - name: Build Debug APK
+      # Fixed signing key (secret EMS_KEYSTORE_B64) - needed so updates install over the old app.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.EMS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/lrc-ems.jks"
+            echo "EMS_KEYSTORE_FILE=$RUNNER_TEMP/lrc-ems.jks" >> $GITHUB_ENV
+            echo "Signing key ready."
+          else
+            echo "::warning::Secret EMS_KEYSTORE_B64 is missing - APK is signed with a temporary key and will NOT install as an update."
+          fi
+
+      - name: Build APK
+        env:
+          EMS_KEYSTORE_PASSWORD: ${{ secrets.EMS_KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Upload APK
@@ -54,3 +68,28 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Publishes the new version to the portal -> phones show "Update available".
+      - name: Publish update to portal
+        env:
+          RELEASE_KEY: ${{ secrets.EMS_RELEASE_KEY }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$RELEASE_KEY" ]; then
+            echo "::warning::Secret EMS_RELEASE_KEY is missing - update not published to the portal."
+            exit 0
+          fi
+          if [ -z "$EMS_KEYSTORE_FILE" ]; then
+            echo "::warning::No fixed signing key - not publishing (phones could not install this APK as an update)."
+            exit 0
+          fi
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          NOTES=$(printf '%s' "$COMMIT_MSG" | head -c 900)
+          curl --fail-with-body -sS -X POST "https://ems.lrcpk.com/api/app_release.php" \
+            --form-string "key=$RELEASE_KEY" \
+            --form-string "version_code=$GITHUB_RUN_NUMBER" \
+            --form-string "version_name=1.$GITHUB_RUN_NUMBER" \
+            --form-string "notes=$NOTES" \
+            -F "apk=@$APK"
+          echo
+          echo "Published version 1.$GITHUB_RUN_NUMBER"

@@ -204,8 +204,8 @@ private fun CenterFab(signedIn: Boolean, open: Boolean, modifier: Modifier = Mod
             Modifier
                 .size(72.dp)
                 .clip(CircleShape)
-                .background(Color(0xD9FFFFFF))
-                .border(1.2.dp, Color.White, CircleShape)
+                .background(if (pk.lrc.ems.ui.theme.ThemeMode.dark) Color(0xF21B2052) else Color(0xD9FFFFFF))
+                .border(1.2.dp, if (pk.lrc.ems.ui.theme.ThemeMode.dark) Color(0x66B7BCFF) else Color.White, CircleShape)
         )
         Box(
             Modifier

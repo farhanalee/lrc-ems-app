@@ -122,6 +122,7 @@ fun Modifier.clayPage(): Modifier = this
         val h = size.height
         fun orb(c: Color, cx: Float, cy: Float, r: Float) =
             drawCircle(Brush.radialGradient(listOf(c, c.copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = r), r, androidx.compose.ui.geometry.Offset(cx, cy))
+        val night = pk.lrc.ems.ui.theme.ThemeMode.dark
         orb(Color(0x598B3DFF), w * 0.95f, h * 0.06f, w * 0.75f)
         orb(Color(0x4D00B8D9), -w * 0.1f, h * 0.42f, w * 0.7f)
         orb(Color(0x47FF3D8B), w * 1.0f, h * 0.78f, w * 0.7f)
@@ -129,7 +130,7 @@ fun Modifier.clayPage(): Modifier = this
         // perspective floor grid (bottom 30%) gives a sense of depth
         val horizon = h * 0.70f
         val vp = androidx.compose.ui.geometry.Offset(w / 2f, horizon)
-        val line = Color(0x0F262B6B)
+        val line = if (night) Color(0x12B7BCFF) else Color(0x0F262B6B)
         val sw = 1.dp.toPx()
         for (i in -8..8) {
             drawLine(line, vp, androidx.compose.ui.geometry.Offset(w / 2f + i * w * 0.22f, h), strokeWidth = sw)
@@ -188,7 +189,7 @@ fun NoAccess(title: String) {
 @Composable
 fun ClayToggle(checked: Boolean, color: Color, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val offset by animateDpAsState(if (checked) 24.dp else 0.dp, spring(dampingRatio = 0.55f, stiffness = 500f), label = "knob")
-    val track by animateColorAsState(if (checked) color else Color(0xFFDCDFF5), label = "track")
+    val track by animateColorAsState(if (checked) color else if (pk.lrc.ems.ui.theme.ThemeMode.dark) Color(0xFF2A3070) else Color(0xFFDCDFF5), label = "track")
     Box(
         Modifier
             .size(width = 58.dp, height = 34.dp)

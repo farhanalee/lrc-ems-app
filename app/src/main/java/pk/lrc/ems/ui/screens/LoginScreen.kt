@@ -2,6 +2,8 @@ package pk.lrc.ems.ui.screens
 
 import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -218,8 +220,8 @@ private fun Feature(icon: ImageVector, label: String, tone: Color, modifier: Mod
     Column(
         modifier.clay(Color(0x2EFFFFFF), 22.dp, depth = 0.dp).border(1.dp, Color(0x73FFFFFF), RoundedCornerShape(22.dp)).padding(14.dp),
     ) {
-        Box(Modifier.size(34.dp).clay(tone, 12.dp, depth = 4.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Ems.Navy, modifier = Modifier.size(19.dp))
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(tone), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color(0xFF0E1236), modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.height(8.dp))
         Text(label, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)

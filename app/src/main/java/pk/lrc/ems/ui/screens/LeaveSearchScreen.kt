@@ -59,6 +59,7 @@ import pk.lrc.ems.ui.components.MessageBanner
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.theme.Ems
+import pk.lrc.ems.ui.LocalRefresh
 import pk.lrc.ems.ui.theme.clay
 
 @Composable
@@ -71,7 +72,7 @@ fun LeaveSearchScreen() {
     var retry by remember { mutableIntStateOf(0) }
 
     val q = query.trim()
-    LaunchedEffect(q, retry) {
+    LaunchedEffect(q, retry, LocalRefresh.current) {
         error = null
         if (q.length < 2) {
             result = null
