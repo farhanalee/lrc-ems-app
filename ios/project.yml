@@ -1,0 +1,45 @@
+# XcodeGen project (the GitHub workflow runs "xcodegen generate" on a Mac to create LRCEMS.xcodeproj)
+name: LRCEMS
+options:
+  bundleIdPrefix: pk.lrc
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  LRCEMS:
+    type: application
+    platform: iOS
+    sources:
+      - path: LRCEMS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pk.lrc.ems
+        PRODUCT_NAME: LRCEMS
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: LRCEMS/Info.plist
+      properties:
+        CFBundleDisplayName: LRC EMS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - pk.lrc.ems.refresh
+        ITSAppUsesNonExemptEncryption: false
