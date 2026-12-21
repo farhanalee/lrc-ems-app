@@ -149,8 +149,13 @@ final class API {
         return (min(15, max(3, j.int("interval") == 0 ? 4 : j.int("interval"))), list)
     }
 
-    func recentLeaves() async throws -> [RecentLeave] {
-        try await call("api/leaves_recent.php", query: ["limit": "5"]).arr("leaves").map { RecentLeave($0) }
+    func recentLeaves(limit: Int = 5) async throws -> [RecentLeave] {
+        try await call("api/leaves_recent.php", query: ["limit": String(limit)]).arr("leaves").map { RecentLeave($0) }
+    }
+
+    /// Employee photos by name (staff with the Employees permission) - used when a leave has no photo.
+    func employeePhotos(_ q: String) async throws -> [(name: String, photo: String)] {
+        try await call("api/employees.php", query: ["action": "list", "q": q, "status": "all"]).arr("employees").map { ($0.str("name"), $0.str("photo")) }
     }
 
     func searchVehicles(_ q: String) async throws -> VehicleSearchResult {
@@ -169,6 +174,11 @@ final class API {
 
     func employeeSuggestions(_ q: String) async throws -> [EmployeeSuggestion] {
         try await call("api/employees.php", query: ["q": q]).arr("employees").map { EmployeeSuggestion($0) }
+    }
+
+    /// Name suggestions with a photo (if the portal sends one there).
+    func employeeSuggestionPhotos(_ q: String) async throws -> [(name: String, photo: String)] {
+        try await call("api/employees.php", query: ["q": q]).arr("employees").map { ($0.str("name"), $0.photoUrl()) }
     }
 
     func leaveTypes() async -> [String] {
@@ -192,6 +202,55 @@ final class API {
         let j = try await call("api/notify.php")
         let vehicles: [FeedVehicle]? = j.isNull("vehicles") ? nil : j.arr("vehicles").map { FeedVehicle($0) }
         return NotifyFeed(leaves: j.arr("leaves").map { FeedLeave($0) }, vehicles: vehicles, messages: j.arr("messages").map { FeedMessage($0) })
+    }
+}
+
+/// Job openings from the careers portal (public, read only).
+enum Careers {
+    static let base = "https://careers.lrcpk.com/"
+    /// Last full list (Home shows the hiring strip from it at once).
+    @MainActor static var cached: JobList?
+
+    private static func get(_ query: [String: String]) async throws -> J {
+        var comps = URLComponents(string: base + "api/jobs.php")!
+        if !query.isEmpty { comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
+        guard let url = comps.url else { throw APIError(message: "Bad address", code: 0) }
+        var req = URLRequest(url: url)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        let result: (Data, URLResponse)
+        do { result = try await URLSession.shared.data(for: req) } catch {
+            throw APIError(message: "No internet connection. Please check and try again.", code: 0)
+        }
+        let code = (result.1 as? HTTPURLResponse)?.statusCode ?? 0
+        guard let obj = (try? JSONSerialization.jsonObject(with: result.0)) as? [String: Any] else {
+            throw APIError(message: "Careers server error (\(code)). Please try again.", code: code)
+        }
+        let j = J(obj)
+        if !j.bool("ok") {
+            let m = j.str("error")
+            throw APIError(message: m.isEmpty ? "Could not load jobs." : m, code: code)
+        }
+        return j
+    }
+
+    @MainActor
+    static func jobs(_ q: String = "") async throws -> JobList {
+        let t = q.trimmingCharacters(in: .whitespaces)
+        let j = try await get(t.isEmpty ? [:] : ["q": t])
+        let b = j.obj("brand")
+        // closed jobs or jobs whose last date has passed are never shown
+        let open = j.arr("jobs").map { Job($0) }.filter { $0.open && ($0.daysLeft ?? 0) >= 0 }
+        let list = JobList(heroTitle: b?.str("hero_title") ?? "", heroText: b?.str("hero_text") ?? "",
+                           seats: open.reduce(0) { $0 + $1.positions }, jobs: open)
+        if t.isEmpty { cached = list }
+        return list
+    }
+
+    static func job(_ id: Int) async throws -> Job {
+        let j = try await get(["id": String(id)])
+        guard let o = j.obj("job") else { throw APIError(message: "This job is no longer available.", code: 404) }
+        return Job(o)
     }
 }
 

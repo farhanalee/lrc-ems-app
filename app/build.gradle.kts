@@ -18,6 +18,8 @@ android {
         versionName = "1.$run"
         // Portal address. Change here if the site moves.
         buildConfigField("String", "BASE_URL", "\"https://ems.lrcpk.com/\"")
+        // Careers portal (job openings shown in the app)
+        buildConfigField("String", "CAREERS_URL", "\"https://careers.lrcpk.com/\"")
     }
 
     // One fixed signing key for every build (from GitHub secrets), so a new APK installs over the old one.

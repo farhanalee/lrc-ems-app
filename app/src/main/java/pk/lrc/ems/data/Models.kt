@@ -7,6 +7,10 @@ import org.json.JSONObject
 internal fun JSONObject.str(key: String): String =
     if (!has(key) || isNull(key)) "" else optString(key, "")
 
+/** Employee photo URL sent by the portal (any of the usual field names), or null. */
+internal fun JSONObject.photoUrl(): String? =
+    listOf("photo", "photo_url", "image", "emp_photo", "passport_photo").map { str(it) }.firstOrNull { it.isNotBlank() }
+
 internal fun <T> JSONArray?.mapObjects(block: (JSONObject) -> T): List<T> {
     if (this == null) return emptyList()
     val out = ArrayList<T>(length())
@@ -133,11 +137,13 @@ data class LeaveProfile(
     val totalDays: String,
     val lastLeave: String,
     val stale: Boolean,
+    val photo: String? = null,
 ) {
     companion object {
         fun fromJson(o: JSONObject) = LeaveProfile(
             o.str("name"), o.str("designation"), o.str("department"),
             o.optInt("total_leaves"), o.str("total_days"), o.str("last_leave"), o.optBoolean("stale"),
+            o.photoUrl(),
         )
     }
 }
@@ -152,11 +158,13 @@ data class LeaveRecord(
     val reason: String,
     val nextSchedule: String,
     val lateComer: Boolean,
+    val photo: String? = null,
 ) {
     companion object {
         fun fromJson(o: JSONObject) = LeaveRecord(
             o.str("name"), o.str("designation"), o.str("department"), o.str("from"), o.str("to"),
             o.str("days"), o.str("reason"), o.str("next_schedule"), o.optBoolean("late_comer"),
+            o.photoUrl(),
         )
     }
 }
@@ -345,11 +353,12 @@ data class RecentLeave(
     val days: String,
     val reason: String,
     val state: String,
+    val photo: String? = null,
 ) {
     companion object {
         fun fromJson(o: JSONObject) = RecentLeave(
             o.str("name"), o.str("designation"), o.str("department"), o.str("from"), o.str("to"),
-            o.str("days"), o.str("reason"), o.str("state"),
+            o.str("days"), o.str("reason"), o.str("state"), o.photoUrl(),
         )
     }
 }
@@ -376,7 +385,7 @@ data class AppRelease(
     }
 }
 
-data class FeedLeave(val key: String, val name: String, val designation: String, val from: String, val to: String, val days: String, val reason: String)
+data class FeedLeave(val key: String, val name: String, val designation: String, val from: String, val to: String, val days: String, val reason: String, val photo: String? = null)
 data class FeedVehicle(val id: Int, val vehicleNo: String, val statusText: String)
 /** A notification written in the portal (App Notifications page). */
 data class FeedMessage(val id: Int, val title: String, val body: String, val open: String, val link: String)

@@ -125,7 +125,7 @@ object Api {
         val json = call("api/notify.php")
         return NotifyFeed(
             json.optJSONArray("leaves").mapObjects {
-                FeedLeave(it.str("key"), it.str("name"), it.str("designation"), it.str("from"), it.str("to"), it.str("days"), it.str("reason"))
+                FeedLeave(it.str("key"), it.str("name"), it.str("designation"), it.str("from"), it.str("to"), it.str("days"), it.str("reason"), it.photoUrl())
             },
             if (json.isNull("vehicles")) null else json.optJSONArray("vehicles").mapObjects {
                 FeedVehicle(it.optInt("id"), it.str("vehicle_no"), it.str("status_text"))
@@ -161,8 +161,8 @@ object Api {
         }
     }
 
-    suspend fun recentLeaves(): List<RecentLeave> =
-        call("api/leaves_recent.php", mapOf("limit" to "5")).optJSONArray("leaves").mapObjects { RecentLeave.fromJson(it) }
+    suspend fun recentLeaves(limit: Int = 5): List<RecentLeave> =
+        call("api/leaves_recent.php", mapOf("limit" to limit.toString())).optJSONArray("leaves").mapObjects { RecentLeave.fromJson(it) }
 
     suspend fun searchVehicles(q: String): VehicleSearchResult {
         val json = call("api/vehicles.php", mapOf("action" to "search", "q" to q))
@@ -185,6 +185,14 @@ object Api {
     // ================= leave form =================
     suspend fun employeeSuggestions(q: String): List<Employee> =
         call("api/employees.php", mapOf("q" to q)).optJSONArray("employees").mapObjects { Employee.fromJson(it) }
+
+    /** Photo from the employee name suggestions (if the portal sends one), matched by name key. */
+    suspend fun employeeSuggestionPhoto(q: String, key: String): String? {
+        val arr = call("api/employees.php", mapOf("q" to q)).optJSONArray("employees")
+        val list = arr.mapObjects { it.str("name") to it.photoUrl() }.filter { !it.second.isNullOrBlank() }
+        fun k(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        return (list.firstOrNull { k(it.first) == key } ?: list.singleOrNull())?.second
+    }
 
     suspend fun leaveTypes(): List<String> {
         val arr = call("api/leave_submit.php").optJSONArray("leave_types") ?: return DefaultLeaveTypes

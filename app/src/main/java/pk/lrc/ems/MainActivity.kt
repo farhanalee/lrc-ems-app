@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import pk.lrc.ems.data.EventChecker
+import pk.lrc.ems.data.Inbox
 import pk.lrc.ems.data.EventWorker
 import pk.lrc.ems.data.Notifier
 import pk.lrc.ems.ui.EmsApp
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         EventWorker.schedule(this)
+        Inbox.load(applicationContext)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
@@ -73,6 +75,17 @@ class MainActivity : ComponentActivity() {
                 EmsApp()
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Inbox.foreground = true
+        Inbox.load(applicationContext, force = true) // pick up items the background check added
+    }
+
+    override fun onStop() {
+        Inbox.foreground = false
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

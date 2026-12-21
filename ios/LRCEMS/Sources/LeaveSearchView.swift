@@ -37,6 +37,9 @@ struct LeaveSearchView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await search(fresh: true) }
+        // opened from a leave card / notification for one employee
+        .onAppear { takeQuery() }
+        .onChange(of: app.leaveQuery) { _ in takeQuery() }
         .task(id: trimmed) {
             guard trimmed.count >= 2 else {
                 result = nil
@@ -87,7 +90,7 @@ struct LeaveSearchView: View {
         if let p = r.profile {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    Avatar(initials: initialsOf(p.name), size: 54)
+                    EmployeePhotoView(name: p.name, photo: p.photo.isEmpty ? (r.leaves.first { !$0.photo.isEmpty }?.photo ?? "") : p.photo, size: 66)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(.system(size: 18, weight: .black)).foregroundColor(theme.p.ink)
                         Text([p.designation, p.department].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -109,6 +112,12 @@ struct LeaveSearchView: View {
             .padding(16)
             .glass(26)
         }
+        // running / next leave: live countdown (days, hours, minutes, seconds)
+        if let live = r.leaves.first(where: { LeaveClock(from: $0.from, to: $0.to).phase == .active })
+            ?? r.leaves.filter({ LeaveClock(from: $0.from, to: $0.to).phase == .upcoming })
+                .min(by: { LeaveClock(from: $0.from, to: $0.to).remaining < LeaveClock(from: $1.from, to: $1.to).remaining }) {
+            LeaveCountdownPanel(from: live.from, to: live.to)
+        }
         if r.leaves.isEmpty {
             EmptyStateView(icon: "person.fill.questionmark", title: "No leaves found",
                            text: "No leave entries for \"\(trimmed)\".")
@@ -120,7 +129,10 @@ struct LeaveSearchView: View {
                     HStack {
                         Text(l.reason.isEmpty ? "Leave" : l.reason).font(.system(size: 15, weight: .heavy)).foregroundColor(theme.p.ink)
                         Spacer()
-                        if !l.days.isEmpty {
+                        let phase = LeaveClock(from: l.from, to: l.to).phase
+                        if phase == .active || phase == .upcoming {
+                            LeaveCountdownPill(from: l.from, to: l.to)
+                        } else if !l.days.isEmpty {
                             Pill(text: "\(l.days) day" + (l.days == "1" ? "" : "s"), color: theme.p.blue, soft: theme.p.blueSoft)
                         }
                     }
@@ -139,6 +151,13 @@ struct LeaveSearchView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glass(22, depth: 8)
             }
+        }
+    }
+
+    private func takeQuery() {
+        if let q = app.leaveQuery, !q.isEmpty {
+            query = q
+            app.leaveQuery = nil
         }
     }
 

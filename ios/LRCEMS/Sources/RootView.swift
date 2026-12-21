@@ -41,6 +41,9 @@ struct RootView: View {
                 BottomBar(quickOpen: $quickOpen)
             }
 
+            // Facebook-style pop-ups (new notification / "You have N new")
+            InboxPopupView()
+
             if let t = app.toast {
                 VStack {
                     ToastView(text: t).padding(.top, 8)
@@ -62,27 +65,36 @@ struct RootView: View {
         .sheet(item: $app.portalPage) { page in
             PortalView(page: page).ignoresSafeArea()
         }
+        .sheet(isPresented: $app.showCareers) {
+            CareersView().environmentObject(app).environmentObject(theme)
+        }
+        .sheet(item: $app.jobRef) { ref in
+            NavigationStack { JobDetailView(id: ref.id, standalone: true) }
+                .environmentObject(app).environmentObject(theme)
+        }
+        .fullScreenCover(isPresented: $app.showNotifications) {
+            NotificationsView().environmentObject(app).environmentObject(theme)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .emsOpen)) { note in
             let open = (note.userInfo?["open"] as? String) ?? "home"
-            switch open {
-            case "vehicles":
-                if app.can("vehicles_view") {
-                    app.portalPage = PortalPage(title: "All Vehicles", path: "vehicles.php")
-                } else {
-                    app.tab = .vehicles
-                }
-            default:
-                app.tab = .home
-            }
+            app.openTarget(open)
         }
         .onChange(of: scenePhase) { phase in
             active = phase == .active
+            InboxStore.shared.appActive = active
+            if active { InboxStore.shared.load() }
             if phase == .background { Notifier.scheduleRefresh() }
         }
         // new leaves / vehicles / portal messages: check every 20 s while the app is open
         .task {
             await Notifier.shared.requestPermission()
             await app.refreshUser()
+            // opening the app with unread notifications: show "You have N new notifications"
+            Task {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                let n = InboxStore.shared.unread
+                if n > 0 && InboxStore.shared.popup == nil { InboxStore.shared.openBanner = n }
+            }
             while !Task.isCancelled {
                 if active { await Notifier.shared.check() }
                 try? await Task.sleep(nanoseconds: 20_000_000_000)

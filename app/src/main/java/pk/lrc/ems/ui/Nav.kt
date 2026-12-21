@@ -14,6 +14,14 @@ sealed class Screen(val key: String, val needsLogin: Boolean = true) {
     data object LeaveForm : Screen("lform")
     data object Profile : Screen("profile")
 
+    /** Leave history of one employee (opened from Home's leave cards). */
+    data class LeaveOf(val name: String) : Screen("lof_${name.lowercase()}", needsLogin = false)
+    /** Job openings from careers.lrcpk.com - open for everyone. */
+    data object Careers : Screen("careers", needsLogin = false)
+    data class JobView(val id: Int) : Screen("job_$id", needsLogin = false)
+    /** Facebook-style list of everything the app notified about. */
+    data object Notifications : Screen("notifications", needsLogin = false)
+
     data class Vehicles(val status: String = "all") : Screen("vehicles_$status")
     data class VehicleEdit(val id: Int?) : Screen("vedit_${id ?: "new"}")
     data object Passes : Screen("passes")
@@ -94,7 +102,8 @@ val LocalRefresh = compositionLocalOf { 0 }
 /** Screens that support swipe-down refresh (lists and details, not typing forms). */
 fun isRefreshable(s: Screen): Boolean = when (s) {
     Screen.Home, Screen.VehicleSearch, Screen.LeaveSearch, Screen.Profile, Screen.Passes, Screen.Scans,
-    Screen.Employees, Screen.Users, Screen.Banners -> true
+    Screen.Employees, Screen.Users, Screen.Banners, Screen.Careers, Screen.Notifications -> true
+    is Screen.LeaveOf, is Screen.JobView -> true
     is Screen.Vehicles, is Screen.PassView, is Screen.EmployeeView -> true
     else -> false
 }

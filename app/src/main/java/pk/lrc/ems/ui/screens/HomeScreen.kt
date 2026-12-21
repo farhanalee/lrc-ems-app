@@ -97,6 +97,16 @@ import pk.lrc.ems.data.HomeInfo
 import pk.lrc.ems.data.RecentLeave
 import pk.lrc.ems.ui.Screen
 import pk.lrc.ems.ui.app
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.HourglassBottom
+import pk.lrc.ems.data.Job
+import pk.lrc.ems.ui.components.EmployeePhoto
+import pk.lrc.ems.ui.components.LeavePhase
+import pk.lrc.ems.ui.components.leaveClock
+import pk.lrc.ems.ui.components.rememberNow
 import pk.lrc.ems.ui.components.Avatar
 import pk.lrc.ems.ui.components.BannerSlider
 import pk.lrc.ems.ui.components.EmsCard
@@ -145,7 +155,7 @@ fun HomeScreen() {
             var tick = 0
             while (true) {
                 try {
-                    val l = Api.recentLeaves()
+                    val l = Api.recentLeaves(20)
                     cachedLeaves = l
                     if (l != leaves) leaves = l
                     leavesTime = LocalTime.now().format(DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.ENGLISH))
@@ -166,6 +176,13 @@ fun HomeScreen() {
         }
     }
 
+    // job openings from the careers portal (everyone sees them)
+    var jobs by remember { mutableStateOf(pk.lrc.ems.data.Careers.cached) }
+    LaunchedEffect(refreshKey) {
+        try { jobs = pk.lrc.ems.data.Careers.jobs() } catch (e: Exception) { }
+    }
+    val unread by pk.lrc.ems.data.Inbox.unread.collectAsState()
+
     val hour = LocalTime.now().hour
     val greeting = when { hour < 12 -> "Good morning"; hour < 17 -> "Good afternoon"; else -> "Good evening" }
     val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH))
@@ -175,6 +192,7 @@ fun HomeScreen() {
         add(Action(Icons.Rounded.Search, "Vehicle Search", Ems.Blue, Ems.BlueSoft) { app.open(Screen.VehicleSearch) })
         add(Action(Icons.Rounded.CalendarMonth, "Leave Search", Ems.Violet, Ems.VioletSoft) { app.open(Screen.LeaveSearch) })
         add(Action(Icons.Rounded.EditCalendar, "Leave Form", Ems.Green, Ems.GreenSoft, locked = user == null) { app.open(Screen.LeaveForm) })
+        add(Action(Icons.Rounded.Work, "Careers", Ems.Amber, Ems.AmberSoft) { app.open(Screen.Careers) })
         if (user != null) {
             if (app.can("vehicles_view")) add(Action(Icons.Rounded.DirectionsCar, "All Vehicles", Ems.Ink2, Color(0xFFE7EBF5)) { app.open(Screen.Vehicles("all")) })
             if (app.can("vehicles_add")) add(Action(Icons.Rounded.AddCircle, "Add Vehicle", Ems.Green, Ems.GreenSoft) { app.open(Screen.VehicleEdit(null)) })
@@ -221,6 +239,9 @@ fun HomeScreen() {
                         Text("LRC EMS", color = Ems.Ink, style = MaterialTheme.typography.titleLarge)
                         Text("LINK ROAD COMPANY", color = Ems.Muted, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                     }
+                    // notifications bell with unread badge (like Facebook)
+                    NotificationBell(unread) { app.open(Screen.Notifications) }
+                    Spacer(Modifier.width(8.dp))
                     // light / dark mode switch (refresh is automatic now)
                     val dark = ThemeMode.dark
                     val spin by animateFloatAsState(if (dark) 360f else 0f, tween(500), label = "spin")
@@ -279,6 +300,15 @@ fun HomeScreen() {
             }
         }
 
+        // ---------- we're hiring (careers portal) ----------
+        // only jobs that are still open (not closed, last date not passed)
+        val openJobs = jobs?.jobs.orEmpty().filter { it.open && (it.daysLeft == null || it.daysLeft >= 0) }
+        if (openJobs.isNotEmpty()) {
+            item {
+                HiringStrip(openJobs, openJobs.sumOf { it.positions }, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), onJob = { app.open(Screen.JobView(it)) }) { app.open(Screen.Careers) }
+            }
+        }
+
         // ---------- numbers (signed in) ----------
         val h = home
         if (user != null && h != null && (h.stats != null || h.activeEmployees != null)) {
@@ -302,7 +332,9 @@ fun HomeScreen() {
 
         // ---------- latest leaves (live) ----------
         item {
-            LatestLeaves(leaves, leavesTime, Modifier.padding(horizontal = 16.dp).padding(top = 22.dp)) { app.open(Screen.LeaveSearch) }
+            Column {
+                LatestLeaves(leaves.take(5), leavesTime, Modifier.padding(horizontal = 16.dp).padding(top = 22.dp), onOpenLeave = { app.open(Screen.LeaveOf(it)) }) { app.open(Screen.LeaveSearch) }
+            }
         }
 
         // ---------- staff login / signed in ----------
@@ -415,7 +447,7 @@ private fun StatChip(icon: ImageVector, label: String, value: Int, tint: Color, 
 }
 
 @Composable
-private fun LatestLeaves(leaves: List<RecentLeave>, time: String, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+private fun LatestLeaves(leaves: List<RecentLeave>, time: String, modifier: Modifier = Modifier, onOpenLeave: (String) -> Unit = {}, onOpen: () -> Unit) {
     // highlight moves through the list so the card feels "live"
     var highlight by remember { mutableIntStateOf(0) }
     LaunchedEffect(leaves.size) {
@@ -450,15 +482,18 @@ private fun LatestLeaves(leaves: List<RecentLeave>, time: String, modifier: Modi
             Text("Loading latest leaves…", color = Ems.Muted, modifier = Modifier.padding(18.dp))
         }
         leaves.forEachIndexed { i, l ->
-            val bg by animateColorAsState(if (i == highlight) Color(0xFFF1EEFF) else Ems.Card, tween(600), label = "row")
+            val bg by animateColorAsState(if (i == highlight) (if (pk.lrc.ems.ui.theme.ThemeMode.dark) Color(0xFF2A2F6A) else Color(0xFFF1EEFF)) else Ems.Card, tween(600), label = "row")
             Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 4.dp).fillMaxWidth().clay(bg, 22.dp, depth = if (i == highlight) 6.dp else 0.dp).padding(horizontal = 10.dp, vertical = 9.dp),
+                Modifier.padding(horizontal = 10.dp, vertical = 4.dp).fillMaxWidth().clay(bg, 22.dp, depth = if (i == highlight) 6.dp else 0.dp)
+                    .clickable { onOpenLeave(l.name) }
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val initials = l.name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-                Box(Modifier.size(42.dp).clay(Ems.Peach, 15.dp, depth = 5.dp, brush = Ems.AvatarBrush), contentAlignment = Alignment.Center) {
-                    Text(initials.ifBlank { "?" }, color = Color.White, fontWeight = FontWeight.ExtraBold)
-                }
+                val clock = pk.lrc.ems.ui.components.leaveClock(l.from, l.to)
+                pk.lrc.ems.ui.components.EmployeePhoto(
+                    l.name, l.photo, size = 46.dp,
+                    onLeave = clock.phase == pk.lrc.ems.ui.components.LeavePhase.Active || (clock.phase == pk.lrc.ems.ui.components.LeavePhase.Unknown && l.state == "on_leave"),
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(l.name, fontWeight = FontWeight.Bold, color = Ems.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -468,12 +503,7 @@ private fun LatestLeaves(leaves: List<RecentLeave>, time: String, modifier: Modi
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                when (l.state) {
-                    "on_leave" -> Pill("On leave", Ems.Green, Ems.GreenSoft)
-                    "upcoming" -> Pill("Upcoming", Ems.Blue, Ems.BlueSoft)
-                    "over" -> Pill("${l.days.ifBlank { "-" }}d · Over", Ems.Muted, Color(0xFFEEF1F6))
-                    else -> Pill("${l.days}d", Ems.Muted, Color(0xFFEEF1F6))
-                }
+                pk.lrc.ems.ui.components.LeaveCountdownPill(l.from, l.to, l.state, l.days)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -521,6 +551,89 @@ private fun SignedInCard(name: String, username: String, modifier: Modifier = Mo
                 Text("@$username", color = Ems.Muted, fontSize = 12.sp)
             }
             Text("Logout", color = Ems.Red, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onLogout).padding(8.dp))
+        }
+    }
+}
+
+
+/* ---------------- notifications bell ---------------- */
+
+/** Bell button with a red unread counter, like Facebook. The bell wiggles when something new arrives. */
+@Composable
+internal fun NotificationBell(unread: Int, size: androidx.compose.ui.unit.Dp = 42.dp, onClick: () -> Unit) {
+    var lastSeen by remember { mutableIntStateOf(unread) }
+    val wiggle = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(unread) {
+        if (unread > lastSeen) {
+            repeat(3) {
+                wiggle.animateTo(18f, tween(70))
+                wiggle.animateTo(-18f, tween(110))
+            }
+            wiggle.animateTo(0f, tween(80))
+        }
+        lastSeen = unread
+    }
+    Box {
+        Box(Modifier.graphicsLayer { rotationZ = wiggle.value }) {
+            ClayIconButton(Icons.Rounded.Notifications, "Notifications", onClick, tint = Ems.Blue, size = size)
+        }
+        if (unread > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 0.dp)
+                    .size(if (unread > 9) 22.dp else 19.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(1.5.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE41E3F)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (unread > 99) "99+" else unread.toString(), color = Color.White, fontSize = if (unread > 9) 9.sp else 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+/* ---------------- we're hiring ---------------- */
+
+@Composable
+private fun HiringStrip(jobs: List<Job>, seats: Int, modifier: Modifier = Modifier, onJob: (Int) -> Unit, onAll: () -> Unit) {
+    Column(modifier.fillMaxWidth().clay(Ems.Amber, 28.dp, depth = 14.dp, brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFF7A1A), Color(0xFFFF3D8B), Color(0xFF8B3DFF))))) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clay(Color(0x33FFFFFF), 14.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Work, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("We're hiring!", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                Text(
+                    "${jobs.size} open job${if (jobs.size == 1) "" else "s"}${if (seats > 0) " · $seats vacanc${if (seats == 1) "y" else "ies"}" else ""}",
+                    color = Color(0xEEFFFFFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text("See all", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAll).padding(8.dp))
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            jobs.take(8).forEach { j ->
+                Column(
+                    Modifier.width(170.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x2EFFFFFF)).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(18.dp))
+                        .clickable { onJob(j.id) }.padding(12.dp),
+                ) {
+                    Text(j.title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    if (j.location.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.LocationOn, null, tint = Color(0xDDFFFFFF), modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(j.location, color = Color(0xDDFFFFFF), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        when (val d = j.daysLeft) { null -> j.jobType; 0 -> "Last day today"; 1 -> "1 day left to apply"; else -> "$d days left to apply" },
+                        color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

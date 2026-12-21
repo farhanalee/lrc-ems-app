@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var leavesTime = ""
     @State private var leavesError: String?
     @State private var info: HomeInfo?
+    @State private var jobs: JobList?
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -21,6 +22,8 @@ struct HomeView: View {
                     StatsRow(stats: stats, activeStaff: info?.activeStaff)
                 }
                 QuickActions()
+                // only when there is at least one open job (closed / past last date hidden)
+                if let j = jobs, !j.jobs.isEmpty { HiringStrip(list: j) }
                 latestLeaves
                 Text("© LRC (Private) Ltd. · Developed by Farhan Ali Mangi")
                     .font(.system(size: 11)).foregroundColor(theme.p.muted)
@@ -31,7 +34,10 @@ struct HomeView: View {
             .padding(.bottom, 130)
         }
         .refreshable { await loadAll(bannersToo: true) }
-        .task { await loadBanners() }
+        .task {
+            await loadBanners()
+            await loadJobs()
+        }
         // latest leaves + numbers refresh every 2 seconds while Home is open; banners every 30 seconds
         .task(id: app.user?.username ?? "-") {
             var tick = 0
@@ -83,13 +89,19 @@ struct HomeView: View {
                 }
                 .padding(20)
             } else {
-                ForEach(Array(leaves.enumerated()), id: \.element.id) { i, l in
-                    LeaveRow(leave: l, highlight: i == 0)
+                ForEach(Array(leaves.prefix(5).enumerated()), id: \.element.id) { i, l in
+                    Button(action: { app.openTarget("leave:" + l.name) }) { LeaveRow(leave: l, highlight: i == 0) }
+                        .buttonStyle(.plain)
                 }
             }
         }
         .padding(16)
         .glass(26)
+    }
+
+    private func loadJobs() async {
+        if jobs == nil { jobs = Careers.cached }
+        if let j = try? await Careers.jobs(), j != jobs { jobs = j }
     }
 
     private func loadBanners() async {
@@ -100,9 +112,12 @@ struct HomeView: View {
     }
 
     private func loadAll(bannersToo: Bool) async {
-        if bannersToo { await loadBanners() }
+        if bannersToo {
+            await loadBanners()
+            await loadJobs()
+        }
         do {
-            let l = try await API.shared.recentLeaves()
+            let l = try await API.shared.recentLeaves(limit: 20)
             if l != leaves { withAnimation(.easeInOut) { leaves = l } }
             leavesError = nil
             leavesTime = Dates.clock.string(from: Date())
@@ -132,6 +147,8 @@ private struct HomeTopBar: View {
                 Text("LINK ROAD COMPANY").font(.system(size: 9.5, weight: .bold)).kerning(1.4).foregroundColor(theme.p.muted)
             }
             Spacer()
+            // notifications bell with unread badge (like Facebook)
+            NotificationBell { app.showNotifications = true }
             // light / dark mode switch
             CircleIconButton(icon: theme.dark ? "sun.max.fill" : "moon.fill",
                              tint: theme.dark ? Color(hex: 0xFFC233) : Color(hex: 0x8B3DFF)) {
@@ -194,6 +211,9 @@ private struct QuickActions: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                 Tile(title: "Leave Form", icon: "calendar.badge.plus", color: Color(hex: 0x00B37A), locked: app.user == nil) {
                     app.requireLogin { app.showLeaveForm = true }
+                }
+                Tile(title: "Careers", icon: "briefcase.fill", color: Color(hex: 0xFF7A1A), locked: false) {
+                    app.showCareers = true
                 }
                 ForEach(app.visibleStaffLinks()) { link in
                     Tile(title: link.title, icon: link.icon, color: link.color, locked: false) { app.openPortal(link) }
@@ -275,17 +295,19 @@ struct LeaveRow: View {
     var highlight = false
 
     var body: some View {
-        let st = leaveStateStyle(leave.state, theme.p)
+        let clock = LeaveClock(from: leave.from, to: leave.to)
         HStack(spacing: 12) {
-            Avatar(initials: initialsOf(leave.name))
+            EmployeePhotoView(name: leave.name, photo: leave.photo, size: 46,
+                              onLeave: clock.phase == .active || (clock.phase == .unknown && leave.state == "on_leave"))
             VStack(alignment: .leading, spacing: 2) {
                 Text(leave.name).font(.system(size: 15, weight: .heavy)).foregroundColor(theme.p.ink).lineLimit(1)
                 Text([leave.reason, Fmt.range(leave.from, leave.to)].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 12)).foregroundColor(theme.p.muted).lineLimit(1)
             }
             Spacer(minLength: 6)
-            Pill(text: st.text, color: st.color, soft: st.soft)
+            LeaveCountdownPill(from: leave.from, to: leave.to, state: leave.state, days: leave.days)
         }
+        .contentShape(Rectangle())
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -408,5 +430,52 @@ private struct DefaultSlide: View {
         .lit(28, Brand.hero)
         .padding(.horizontal, 2)
         .padding(.vertical, 6)
+    }
+}
+
+
+/// "We're hiring!" strip with the newest job openings.
+private struct HiringStrip: View {
+    @EnvironmentObject var app: AppState
+    let list: JobList
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "briefcase.fill").font(.system(size: 19, weight: .bold))
+                    .frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.22)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("We're hiring!").font(.system(size: 17, weight: .black))
+                    Text("\(list.jobs.count) open job\(list.jobs.count == 1 ? "" : "s")" + (list.seats > 0 ? " · \(list.seats) vacancies" : ""))
+                        .font(.system(size: 12, weight: .semibold)).opacity(0.92)
+                }
+                Spacer()
+                Button("See all") { app.showCareers = true }.font(.system(size: 13, weight: .heavy))
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(list.jobs.prefix(8)) { j in
+                        Button(action: { app.jobRef = JobRef(id: j.id) }) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(j.title).font(.system(size: 14, weight: .heavy)).lineLimit(2).multilineTextAlignment(.leading)
+                                if !j.location.isEmpty {
+                                    Label(j.location, systemImage: "mappin").font(.system(size: 11)).opacity(0.9).lineLimit(1)
+                                }
+                                Text(j.deadlineText.map { $0 == "Closed" ? $0 : $0 + " to apply" } ?? j.jobType)
+                                    .font(.system(size: 11, weight: .bold)).lineLimit(1)
+                            }
+                            .frame(width: 160, alignment: .leading)
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.18)))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                        }
+                        .buttonStyle(SinkButtonStyle())
+                    }
+                }
+            }
+        }
+        .foregroundColor(.white)
+        .padding(16)
+        .lit(28, LinearGradient(colors: [Color(hex: 0xFF7A1A), Color(hex: 0xFF3D8B), Color(hex: 0x8B3DFF)], startPoint: .topLeading, endPoint: .bottomTrailing), glow: Color(hex: 0xFF3D8B))
     }
 }

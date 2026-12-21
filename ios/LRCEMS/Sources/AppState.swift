@@ -1,4 +1,7 @@
 import SwiftUI
+import UIKit
+
+struct JobRef: Identifiable { let id: Int }
 
 enum AppTab: Hashable {
     case home, vehicles, leaves, profile
@@ -44,6 +47,11 @@ final class AppState: ObservableObject {
     @Published var showLeaveForm = false
     @Published var portalPage: PortalPage?
     @Published var toast: String?
+    @Published var showCareers = false
+    @Published var jobRef: JobRef?
+    @Published var showNotifications = false
+    /// Leave Search opens with this name (tap on a leave on Home / a leave notification).
+    @Published var leaveQuery: String?
 
     private var afterLogin: (() -> Void)?
     private var toastTask: Task<Void, Never>?
@@ -120,6 +128,27 @@ final class AppState: ObservableObject {
 
     func openPortal(_ link: StaffLink) {
         portalPage = PortalPage(title: link.title, path: link.page)
+    }
+
+    /// Opens what a notification (or a card) points to.
+    func openTarget(_ open: String, link: String = "") {
+        if open.hasPrefix("job:") {
+            if let id = Int(open.dropFirst(4)) { jobRef = JobRef(id: id) } else { showCareers = true }
+        } else if open.hasPrefix("leave:") {
+            leaveQuery = String(open.dropFirst(6))
+            tab = .leaves
+        } else {
+            switch open {
+            case "careers": showCareers = true
+            case "notifications": showNotifications = true
+            case "leaves": tab = .leaves
+            case "vehicles":
+                if can("vehicles_view") { portalPage = PortalPage(title: "All Vehicles", path: "vehicles.php") } else { tab = .vehicles }
+            case "link":
+                if let url = URL(string: link), link.hasPrefix("http") { UIApplication.shared.open(url) }
+            default: tab = .home
+            }
+        }
     }
 
     func show(_ message: String) {

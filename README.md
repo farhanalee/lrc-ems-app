@@ -82,3 +82,26 @@ Server address: `app/build.gradle.kts` -> `BASE_URL`.
   colours / type in `ui/theme/Theme.kt`.
 - Banner slider (`ui/components/BannerSlider.kt`): endless loop, eased 0.9 s slide, side banners peek and scale,
   photo parallax, pauses while swiping.
+
+## Update: Careers, leave photo + countdown, vehicle search, Facebook-style notifications
+- **Careers (everyone, no login)**: Home has a "Careers" tile and a "We're hiring!" strip. Careers screen lists open
+  jobs from careers.lrcpk.com (search, deadline "X days left"), job detail with Apply Now (opens the online form with
+  CV upload) and Share. Needs `api/jobs.php` on careers.lrcpk.com (in the careers zip). Address: `CAREERS_URL` in
+  `app/build.gradle.kts`. Code: `data/Careers.kt`, `ui/screens/CareersScreen.kt`.
+- **Leaves**: employee photo on every leave card; Home "On leave now" cards with a live countdown
+  (days hh:mm:ss) until the leave ends, progress bar and "Back on" date; Latest leaves show "Ends in 2d 5h" /
+  "Starts in 1d". Leave Search shows a big DAYS : HRS : MIN : SEC countdown for a running / next leave. Tap a leave on
+  Home to open that employee's history. Photo comes from the portal's `photo` field on leaves
+  (`server-patch/api/_leave_photo.php`); staff with the Employees permission also get photos without it.
+  Code: `ui/components/LeaveBits.kt`, `data/EmployeePhotos.kt`.
+- **Vehicle Search**: big coloured answer card first (EXEMPTED / 50% / PENDING / RESIDENT PASS / NOT IN LIST),
+  recent searches, filter chips (All / Exempted / 50% / Pending / Pass), short rows when there are many matches
+  (tap to open), Call button for the driver's mobile, colour guide before typing.
+- **Notifications like Facebook**: bell with red unread count on Home; Notifications screen (New / Earlier, photo or
+  icon with a small badge, "5m" time, blue unread dot, Mark all read, remove). While the app is open a new item slides
+  down from the top (tap to open, swipe up to close) instead of a phone notification; on opening the app with unread
+  items a "You have N new notifications" bar shows. Also notifies new job openings. Saved on the phone
+  (last 150). Code: `data/Inbox.kt`, `ui/screens/NotificationsScreen.kt`.
+- Later change: "On leave now" section removed (Latest leaves stays, with photo + countdown pill); "We're hiring!"
+  shows only while at least one job is open (closed jobs / past last date are hidden everywhere); notification
+  pop-up and list rows have a solid background (not see-through). Same in the iOS app.

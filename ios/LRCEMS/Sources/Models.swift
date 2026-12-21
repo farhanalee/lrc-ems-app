@@ -154,8 +154,10 @@ struct RecentLeave: Identifiable, Equatable {
     let days: String
     let reason: String
     let state: String // upcoming | on_leave | over | unknown
+    let photo: String
 
     init(_ j: J) {
+        photo = j.photoUrl()
         name = j.str("name")
         designation = j.str("designation")
         department = j.str("department")
@@ -175,8 +177,10 @@ struct LeaveProfile {
     let totalDays: String
     let lastLeave: String
     let stale: Bool
+    let photo: String
 
     init(_ j: J) {
+        photo = j.photoUrl()
         name = j.str("name")
         designation = j.str("designation")
         department = j.str("department")
@@ -196,8 +200,10 @@ struct LeaveRecord: Identifiable {
     let reason: String
     let nextSchedule: String
     let lateComer: Bool
+    let photo: String
 
     init(_ j: J) {
+        photo = j.photoUrl()
         name = j.str("name")
         from = j.str("from")
         to = j.str("to")
@@ -229,9 +235,10 @@ struct EmployeeSuggestion: Identifiable {
 // MARK: notification feed (api/notify.php)
 
 struct FeedLeave {
-    let key, name, designation, from, to, reason: String
+    let key, name, designation, from, to, reason, photo: String
 
     init(_ j: J) {
+        photo = j.photoUrl()
         key = j.str("key")
         name = j.str("name")
         designation = j.str("designation")
@@ -285,4 +292,67 @@ enum Fmt {
         if a.isEmpty { return b }
         return a + " → " + b
     }
+}
+
+
+extension J {
+    /// Employee photo URL sent by the portal (any of the usual field names), or "".
+    func photoUrl() -> String {
+        for k in ["photo", "photo_url", "image", "emp_photo", "passport_photo"] {
+            let v = str(k)
+            if !v.isEmpty { return v }
+        }
+        return ""
+    }
+}
+
+// MARK: careers (careers.lrcpk.com/api/jobs.php)
+
+struct Job: Identifiable, Equatable {
+    let id: Int
+    let title, department, location, jobType, qualification, experience, description, requirements, lastDate, createdAt: String
+    let positions: Int
+    /// Days until the last date (0 = last day), nil when there is no last date.
+    let daysLeft: Int?
+    let open: Bool
+    let applyUrl: String
+    let shareUrl: String
+
+    init(_ j: J) {
+        id = j.int("id")
+        title = j.str("title")
+        department = j.str("department")
+        location = j.str("location")
+        jobType = j.str("job_type")
+        qualification = j.str("qualification")
+        experience = j.str("experience")
+        description = j.str("description")
+        requirements = j.str("requirements")
+        lastDate = j.str("last_date")
+        createdAt = j.str("created_at")
+        positions = max(1, j.int("positions"))
+        daysLeft = j.isNull("days_left") ? nil : j.int("days_left")
+        open = j.raw["open"] == nil ? true : j.bool("open")
+        let fallback = Careers.base + "job.php?id=\(j.int("id"))"
+        let a = j.str("apply_url")
+        applyUrl = a.isEmpty ? fallback : a
+        let sh = j.str("share_url")
+        shareUrl = sh.isEmpty ? fallback : sh
+    }
+
+    var deadlineText: String? {
+        guard let d = daysLeft else { return nil }
+        if d < 0 { return "Closed" }
+        if d == 0 { return "Last day today" }
+        return d == 1 ? "1 day left" : "\(d) days left"
+    }
+
+    var vacancies: String { "\(positions) vacanc" + (positions == 1 ? "y" : "ies") }
+}
+
+struct JobList: Equatable {
+    let heroTitle: String
+    let heroText: String
+    let seats: Int
+    let jobs: [Job]
 }

@@ -49,7 +49,11 @@ import pk.lrc.ems.data.Api
 import pk.lrc.ems.data.LeaveProfile
 import pk.lrc.ems.data.LeaveRecord
 import pk.lrc.ems.data.LeaveSearchResult
-import pk.lrc.ems.ui.components.Avatar
+import pk.lrc.ems.ui.components.EmployeePhoto
+import pk.lrc.ems.ui.components.LeaveCountdownPanel
+import pk.lrc.ems.ui.components.LeaveCountdownPill
+import pk.lrc.ems.ui.components.LeavePhase
+import pk.lrc.ems.ui.components.leaveClock
 import pk.lrc.ems.ui.components.EmptyState
 import pk.lrc.ems.ui.components.EmsCard
 import pk.lrc.ems.ui.components.ErrorState
@@ -63,9 +67,9 @@ import pk.lrc.ems.ui.LocalRefresh
 import pk.lrc.ems.ui.theme.clay
 
 @Composable
-fun LeaveSearchScreen() {
+fun LeaveSearchScreen(initial: String = "") {
     val app = pk.lrc.ems.ui.app()
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initial) }
     var result by remember { mutableStateOf<LeaveSearchResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -114,7 +118,7 @@ fun LeaveSearchScreen() {
             }
             else -> {
                 r.profile?.let { p ->
-                    item { ProfileCard(p, Modifier.padding(horizontal = 16.dp).padding(top = 18.dp)) }
+                    item { ProfileCard(p, r.leaves.firstNotNullOfOrNull { it.photo }, Modifier.padding(horizontal = 16.dp).padding(top = 18.dp)) }
                     if (p.stale) {
                         item {
                             Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
@@ -123,6 +127,18 @@ fun LeaveSearchScreen() {
                                     Ems.Amber, Ems.AmberSoft, Icons.Rounded.Warning,
                                 )
                             }
+                        }
+                    }
+                }
+                // running / next leave: live countdown (days, hours, minutes, seconds)
+                val live = r.leaves.firstOrNull {
+                    val c = leaveClock(it.from, it.to)
+                    c.phase == LeavePhase.Active
+                } ?: r.leaves.filter { leaveClock(it.from, it.to).phase == LeavePhase.Upcoming }.minByOrNull { leaveClock(it.from, it.to).remaining }
+                if (live != null) {
+                    item {
+                        Box(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp)) {
+                            LeaveCountdownPanel(live.from, live.to)
                         }
                     }
                 }
@@ -151,10 +167,10 @@ private fun initialsOf(name: String): String =
     }
 
 @Composable
-private fun ProfileCard(p: LeaveProfile, modifier: Modifier = Modifier) {
+private fun ProfileCard(p: LeaveProfile, leavePhoto: String?, modifier: Modifier = Modifier) {
     EmsCard(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(initialsOf(p.name), size = 56.dp, fontSize = 19)
+            EmployeePhoto(p.name, p.photo ?: leavePhoto, size = 68.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = MaterialTheme.typography.titleLarge, color = Ems.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -202,7 +218,9 @@ private fun LeaveCard(l: LeaveRecord, latest: Boolean, modifier: Modifier = Modi
                 Text(l.reason.ifBlank { "Leave" }, style = MaterialTheme.typography.titleMedium, color = Ems.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(l.name, color = Ems.Muted, fontSize = 12.sp, maxLines = 1)
             }
-            if (latest) Pill("Latest", Ems.Blue, Ems.BlueSoft, Icons.Rounded.Star)
+            val phase = leaveClock(l.from, l.to).phase
+            if (phase == LeavePhase.Active || phase == LeavePhase.Upcoming) LeaveCountdownPill(l.from, l.to)
+            else if (latest) Pill("Latest", Ems.Blue, Ems.BlueSoft, Icons.Rounded.Star)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

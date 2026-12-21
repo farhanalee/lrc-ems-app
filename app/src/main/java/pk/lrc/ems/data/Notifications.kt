@@ -63,6 +63,8 @@ object Notifier {
         lines: List<String> = emptyList(), link: String? = null,
     ) {
         if (!allowed(context)) return
+        // app is open: the in-app pop-up (Facebook style) shows it instead of a phone notification
+        if (Inbox.foreground && channel != CH_UPDATE) return
         val intent = if (!link.isNullOrBlank() && (link.startsWith("https://") || link.startsWith("http://"))) {
             Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         } else {
@@ -111,14 +113,29 @@ object EventChecker {
         if (Api.token == null) SessionStore(context).load()?.let { Api.token = it.first }
         val feed = try { Api.notifyFeed() } catch (e: Exception) { return@withLock }
         val edit = prefs.edit()
+        val now = System.currentTimeMillis()
+        val inbox = mutableListOf<InboxItem>()
+        Inbox.load(context)
+        feed.leaves.forEach { EmployeePhotos.remember(it.name, it.photo) }
+        fun leaveItem(l: FeedLeave, time: Long, read: Boolean): InboxItem {
+            val dates = listOf(l.from, l.to).filter { it.isNotBlank() }.distinct().joinToString(" → ")
+            return InboxItem(
+                "leave:${l.key}", "leave", "${l.name} is going on leave",
+                listOf(l.designation, dates, l.reason).filter { it.isNotBlank() }.joinToString(" · "),
+                time, "leave:${l.name}", photo = l.photo.orEmpty(), name = l.name, read = read,
+            )
+        }
 
         // ---- leaves ----
         val seen = prefs.getStringSet("leave_keys", null)
         val keys = feed.leaves.map { it.key }.filter { it.isNotBlank() }
         if (seen == null) {
             edit.putStringSet("leave_keys", keys.toSet())
+            // first start: show the current leaves in the list (already read) so it is not empty
+            feed.leaves.filter { it.key.isNotBlank() }.take(10).forEachIndexed { i, l -> inbox.add(leaveItem(l, now - (i + 1) * 60_000L, true)) }
         } else if (keys.isNotEmpty()) {
             val fresh = feed.leaves.filter { it.key.isNotBlank() && it.key !in seen }
+            fresh.forEachIndexed { i, l -> inbox.add(leaveItem(l, now - i, false)) }
             if (fresh.isNotEmpty()) {
                 val one = fresh.first()
                 val dates = listOf(one.from, one.to).filter { it.isNotBlank() }.distinct().joinToString(" → ")
@@ -146,6 +163,9 @@ object EventChecker {
             val last = prefs.getInt("vehicle_last_id", -1)
             if (last >= 0) {
                 val fresh = vehicles.filter { it.id > last }.sortedBy { it.id }
+                fresh.forEach { v ->
+                    inbox.add(InboxItem("vehicle:${v.id}", "vehicle", "New vehicle added: ${v.vehicleNo}", v.statusText.ifBlank { "Tap to see the vehicle list" }, now - (fresh.size - fresh.indexOf(v)), "vehicles", name = v.vehicleNo))
+                }
                 if (fresh.size == 1) {
                     val v = fresh.first()
                     Notifier.show(
@@ -169,6 +189,7 @@ object EventChecker {
             val lastMsg = prefs.getInt("msg_last_id", -1)
             if (lastMsg >= 0) {
                 feed.messages.filter { it.id > lastMsg }.sortedBy { it.id }.forEach { m ->
+                    inbox.add(InboxItem("msg:${m.id}", "message", m.title, m.body, now + m.id % 1000, m.open.ifBlank { "home" }, link = if (m.open == "link") m.link else ""))
                     Notifier.show(
                         context, 2000 + (m.id % 100_000), Notifier.CH_NEWS, m.title, m.body,
                         m.open.ifBlank { "home" }, link = if (m.open == "link") m.link else null,
@@ -182,14 +203,44 @@ object EventChecker {
         // ---- app update ----
         val app = feed.app
         if (app != null && app.versionCode > BuildConfig.VERSION_CODE && prefs.getInt("update_notified", 0) < app.versionCode) {
+            inbox.add(InboxItem("update:${app.versionCode}", "update", "Update available: version ${app.versionName}", app.notes.ifBlank { "Tap to update the app." }, now, "update"))
             Notifier.show(
                 context, ID_UPDATE, Notifier.CH_UPDATE, "Update available: version ${app.versionName}",
                 app.notes.ifBlank { "Tap to open the app and update." }, "update",
             )
             edit.putInt("update_notified", app.versionCode)
         }
+        // ---- job openings (careers.lrcpk.com) - everyone ----
+        try {
+            val jobs = Careers.jobs().jobs
+            val maxJob = jobs.maxOfOrNull { it.id } ?: 0
+            val lastJob = prefs.getInt("job_last_id", -1)
+            if (lastJob < 0) {
+                jobs.take(5).forEachIndexed { i, j -> inbox.add(jobItem(j, now - (i + 20) * 60_000L, true)) }
+            } else {
+                val fresh = jobs.filter { it.id > lastJob }.sortedBy { it.id }
+                fresh.forEach { j -> inbox.add(jobItem(j, now + j.id % 1000, false)) }
+                if (fresh.size == 1) {
+                    val j = fresh.first()
+                    Notifier.show(context, ID_JOBS, Notifier.CH_NEWS, "New job opening: ${j.title}", jobLine(j), "job:${j.id}")
+                } else if (fresh.size > 1) {
+                    Notifier.show(context, ID_JOBS, Notifier.CH_NEWS, "${fresh.size} new job openings", fresh.joinToString(", ") { it.title }, "careers", fresh.map { "${it.title} · ${jobLine(it)}" })
+                }
+            }
+            if (lastJob < 0 || maxJob > lastJob) edit.putInt("job_last_id", maxOf(maxJob, 0))
+        } catch (e: Exception) { }
+
         edit.apply()
+        Inbox.add(context, inbox)
     }
+
+    private const val ID_JOBS = 1004
+
+    private fun jobLine(j: Job) = listOf(j.department, j.location, j.lastDate.takeIf { it.isNotBlank() }?.let { "Apply by $it" } ?: "")
+        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Tap to see details and apply" }
+
+    private fun jobItem(j: Job, time: Long, read: Boolean) =
+        InboxItem("job:${j.id}", "job", "New job opening: ${j.title}", jobLine(j), time, "job:${j.id}", name = j.title, read = read)
 
     /** Forget vehicle cursor on login / logout so a different user does not get old items. */
     fun resetVehicles(context: Context) {

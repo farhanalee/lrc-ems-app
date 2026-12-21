@@ -53,6 +53,11 @@ import pk.lrc.ems.ui.screens.EmployeesScreen
 import pk.lrc.ems.ui.screens.HomeScreen
 import pk.lrc.ems.ui.screens.LeaveFormScreen
 import pk.lrc.ems.ui.screens.LeaveSearchScreen
+import pk.lrc.ems.ui.screens.CareersScreen
+import pk.lrc.ems.ui.screens.JobViewScreen
+import pk.lrc.ems.ui.screens.NotificationsScreen
+import pk.lrc.ems.ui.screens.InboxPopup
+import pk.lrc.ems.ui.screens.UnreadOnOpenBanner
 import pk.lrc.ems.ui.screens.LoginScreen
 import pk.lrc.ems.ui.screens.PassEditScreen
 import pk.lrc.ems.ui.screens.PassViewScreen
@@ -129,6 +134,15 @@ fun EmsApp() {
             }
             "leaves", "home" -> nav.home()
             "update" -> UpdateCenter.check(manual = true)
+            "careers" -> { nav.home(); nav.open(Screen.Careers, user) }
+            "notifications" -> { nav.home(); nav.open(Screen.Notifications, user) }
+            else -> when {
+                open != null && open.startsWith("job:") -> {
+                    nav.home()
+                    open.removePrefix("job:").toIntOrNull()?.let { nav.open(Screen.JobView(it), user) } ?: nav.open(Screen.Careers, user)
+                }
+                open != null && open.startsWith("leave:") -> { nav.home(); nav.open(Screen.LeaveOf(open.removePrefix("leave:")), user) }
+            }
         }
         if (open != null) LaunchRequest.open = null
     }
@@ -161,6 +175,10 @@ fun EmsApp() {
                         )
                         Screen.VehicleSearch -> VehicleSearchScreen()
                         Screen.LeaveSearch -> LeaveSearchScreen()
+                        is Screen.LeaveOf -> LeaveSearchScreen(initial = screen.name)
+                        Screen.Careers -> CareersScreen()
+                        is Screen.JobView -> JobViewScreen(screen.id)
+                        Screen.Notifications -> NotificationsScreen()
                         Screen.LeaveForm -> LeaveFormScreen()
                         Screen.Profile -> ProfileScreen()
                         is Screen.Vehicles -> VehiclesScreen(screen.status)
@@ -180,6 +198,9 @@ fun EmsApp() {
                   }
                 }
             }
+            // Facebook-style pop-ups: new notification slides down; "You have N new" on opening the app
+            UnreadOnOpenBanner()
+            InboxPopup()
             if (UpdateCenter.show) UpdateDialog()
             // 5-slot bottom menu with centre FAB (Login / Quick create)
             if (isTabScreen(nav.current)) SpatialBottomBar()
