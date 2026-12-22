@@ -33,7 +33,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
-import pk.lrc.roadupdates.R
+import pk.lrc.ems.R
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
 
@@ -107,7 +107,7 @@ object Photos {
                 bmp = r
             }
             if (stamp != null) {
-                val logo = runCatching { BitmapFactory.decodeResource(ctx.resources, R.drawable.splash_logo) }.getOrNull()
+                val logo = runCatching { BitmapFactory.decodeResource(ctx.resources, R.drawable.lrc_logo) }.getOrNull()
                 val r = RdStamp.draw(bmp, stamp, logo)
                 if (r !== bmp) bmp.recycle()
                 bmp = r
