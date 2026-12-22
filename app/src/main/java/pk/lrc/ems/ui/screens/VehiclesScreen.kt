@@ -81,6 +81,7 @@ import pk.lrc.ems.ui.components.PlateChip
 import pk.lrc.ems.ui.components.SwitchRow
 import pk.lrc.ems.ui.components.Thumb
 import pk.lrc.ems.ui.components.TopBar
+import pk.lrc.ems.ui.components.PENDING_NOTE
 import pk.lrc.ems.ui.components.statusStyle
 import pk.lrc.ems.ui.components.ClayFab
 import pk.lrc.ems.ui.components.clayPage
@@ -172,6 +173,10 @@ private fun VehicleRow(v: VehicleFull, canEdit: Boolean, onOpen: () -> Unit, onA
                 Spacer(Modifier.height(6.dp))
                 Pill(st.label, st.color, st.soft, st.icon)
             }
+        }
+        if (v.status == "pending") {
+            Spacer(Modifier.height(8.dp))
+            Text(PENDING_NOTE, color = Ems.Red, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

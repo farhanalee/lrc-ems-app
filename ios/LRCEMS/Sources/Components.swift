@@ -254,6 +254,9 @@ struct StatusStyle {
     let icon: String
 }
 
+/// Shown with every pending vehicle (change the wording here only).
+let pendingVehicleNote = "Removed by Government of Sindh. Exemption letter required from Works & Services Department."
+
 func vehicleStatusStyle(_ status: String, _ text: String, _ p: Palette) -> StatusStyle {
     switch status {
     case "exempted": return StatusStyle(text: text.isEmpty ? "Fully Exempted" : text, color: p.green, soft: p.greenSoft, icon: "checkmark.seal.fill")

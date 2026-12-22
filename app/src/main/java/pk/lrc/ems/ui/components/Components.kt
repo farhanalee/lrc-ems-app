@@ -427,10 +427,13 @@ fun PlateChip(text: String, large: Boolean = false, masked: Boolean = false) {
 
 data class StatusStyle(val color: Color, val soft: Color, val icon: ImageVector, val label: String, val note: String)
 
+/** Shown with every pending vehicle (change the wording here only). */
+const val PENDING_NOTE = "Removed by Government of Sindh. Exemption letter required from Works & Services Department."
+
 fun statusStyle(status: String, text: String = ""): StatusStyle = when (status) {
     "exempted" -> StatusStyle(Ems.Green, Ems.GreenSoft, Icons.Rounded.CheckCircle, text.ifBlank { "Fully Exempted" }, "No challan for this vehicle")
     "discounted" -> StatusStyle(Ems.Violet, Ems.VioletSoft, Icons.Rounded.Percent, text.ifBlank { "50% Discounted" }, "Only 50% challan applies")
-    "pending" -> StatusStyle(Ems.Amber, Ems.AmberSoft, Icons.Rounded.HourglassTop, text.ifBlank { "Pending Approval" }, "Waiting for approval - normal rules apply")
+    "pending" -> StatusStyle(Ems.Amber, Ems.AmberSoft, Icons.Rounded.HourglassTop, text.ifBlank { "Pending Approval" }, PENDING_NOTE)
     else -> StatusStyle(Ems.Muted, Color(0xFFEDEFF8), Icons.AutoMirrored.Rounded.HelpOutline, text.ifBlank { "No Concession" }, "Approved, but no concession selected")
 }
 

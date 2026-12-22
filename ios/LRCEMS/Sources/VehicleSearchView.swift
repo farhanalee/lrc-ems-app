@@ -193,7 +193,7 @@ struct VehicleSearchView: View {
         switch status {
         case "exempted": return "No toll / challan for this vehicle"
         case "discounted": return "Only 50% challan applies"
-        case "pending": return "Waiting for approval - normal rules apply"
+        case "pending": return pendingVehicleNote
         default: return "No concession selected"
         }
     }
@@ -280,6 +280,10 @@ private struct VehicleCard: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 PlateChip(number: vehicle.vehicleNo.isEmpty ? "-" : vehicle.vehicleNo, large: true)
+                if vehicle.status == "pending" {
+                    Text(pendingVehicleNote).font(.system(size: 12, weight: .bold)).foregroundColor(theme.p.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if vehicle.hasDetails {
                     InfoRow(label: "Referee", value: vehicle.referee, icon: "person.fill")
                     InfoRow(label: "Driver / Owner", value: vehicle.driver, icon: "steeringwheel")
@@ -446,6 +450,7 @@ private struct CompactRow: View {
     var body: some View {
         let st = vehicleStatusStyle(vehicle.status, vehicle.statusText, theme.p)
         Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous).fill(st.soft)
@@ -468,6 +473,12 @@ private struct CompactRow: View {
                 Spacer(minLength: 6)
                 Pill(text: st.text, color: st.color, soft: st.soft, icon: st.icon)
             }
+            if vehicle.status == "pending" {
+                Text(pendingVehicleNote).font(.system(size: 12, weight: .bold)).foregroundColor(theme.p.red)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            }
             .padding(12)
             .glass(22, depth: 8)
         }
@@ -486,7 +497,7 @@ private struct HowItWorks: View {
                 .font(.system(size: 13)).foregroundColor(theme.p.muted)
             row(theme.p.green, theme.p.greenSoft, "checkmark.seal.fill", "Exempted", "No toll / challan")
             row(theme.p.amber, theme.p.amberSoft, "percent", "50% Discounted", "Only half challan")
-            row(theme.p.violet, theme.p.violetSoft, "clock.fill", "Pending", "Not approved yet")
+            row(theme.p.violet, theme.p.violetSoft, "clock.fill", "Pending", "Exemption letter required")
             row(theme.p.blue, theme.p.blueSoft, "checkmark.shield.fill", "Resident pass", "Local resident vehicle")
             row(theme.p.red, theme.p.redSoft, "nosign", "Not in list", "Normal toll / challan")
         }

@@ -75,6 +75,7 @@ import pk.lrc.ems.ui.components.HeroSearchField
 import pk.lrc.ems.ui.components.InfoRow
 import pk.lrc.ems.ui.components.Pill
 import pk.lrc.ems.ui.components.PlateChip
+import pk.lrc.ems.ui.components.PENDING_NOTE
 import pk.lrc.ems.ui.components.statusStyle
 import pk.lrc.ems.ui.components.clayPage
 import pk.lrc.ems.ui.components.ClayButton
@@ -339,10 +340,14 @@ private fun CompactVehicleRow(v: Vehicle, modifier: Modifier = Modifier, onOpen:
                     fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Ems.Ink, letterSpacing = 1.sp, maxLines = 1,
                 )
                 val who = listOf(v.driver, v.referee).firstOrNull { it.isNotBlank() }
-                Text(who ?: st.note, color = Ems.Muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(who ?: if (v.status == "pending") "Tap for details" else st.note, color = Ems.Muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             Pill(st.label, st.color, st.soft, st.icon)
+        }
+        if (v.status == "pending") {
+            Spacer(Modifier.height(8.dp))
+            Text(PENDING_NOTE, color = Ems.Red, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -358,7 +363,7 @@ private fun HowItWorks() {
             Spacer(Modifier.height(12.dp))
             HelpRow(Ems.Green, Ems.GreenSoft, Icons.Rounded.CheckCircle, "Exempted", "No toll / challan")
             HelpRow(Ems.Violet, Ems.VioletSoft, Icons.Rounded.Percent, "50% Discounted", "Only half challan")
-            HelpRow(Ems.Amber, Ems.AmberSoft, Icons.Rounded.HourglassTop, "Pending", "Not approved yet - normal rules")
+            HelpRow(Ems.Amber, Ems.AmberSoft, Icons.Rounded.HourglassTop, "Pending", "Exemption letter required")
             HelpRow(Ems.Blue, Ems.BlueSoft, Icons.Rounded.Shield, "Resident pass", "Local resident vehicle")
             HelpRow(Ems.Red, Ems.RedSoft, Icons.Rounded.Block, "Not in list", "Normal toll / challan")
         }
